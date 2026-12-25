@@ -1,0 +1,28 @@
+.env
+.env.deploy
+.env.*
+!.env.example
+!.env.deploy.example
+*.cookies
+*.key
+*.pem
+runtime/
+log/
+vendor/
+data/
+backups/
+.DS_Store
+__pycache__/
+*.pyc
+# 拦截 macOS / iCloud 自动生成的带空格数字冲突副本
+* [2-9]
+* [2-9].*
+# 本地开发 override（uvicorn --reload + 代码热挂载），仅本机用
+docker-compose.override.yml
+.pytest_cache/
+.venv*/
+# 本地协作草稿
+.agents/
+.claude/
+docs/HANDOFF.md
+docs/prd/

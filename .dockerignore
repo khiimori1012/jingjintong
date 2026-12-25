@@ -1,0 +1,29 @@
+.env
+.env.example
+.env.deploy
+.env.deploy.example
+runtime/
+log/
+data/
+backups/
+tests/
+docs/
+.agents/
+.claude/
+.git
+.gitignore
+.DS_Store
+.dummy_ignore_check
+*.md
+Caddyfile.example
+docker-compose.override.yml
+* [2-9]
+* [2-9].*
+vendor/supercronic-*
+vendor/12306FairTicket/.git
+vendor/12306FairTicket/.runtime
+vendor/12306FairTicket/__pycache__
+__pycache__/
+**/__pycache__/
+**/*.pyc
+.venv/

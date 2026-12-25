@@ -1,0 +1,9 @@
+# 京津通 Python 依赖（精确锁定当前验证过的版本，避免镜像重建时被上游破坏性更新影响）
+# 含 12306FairTicket 所需 requests，以及 FastAPI + APScheduler + chinese-calendar + json5
+requests==2.34.2
+fastapi==0.118.3
+uvicorn[standard]==0.40.0
+apscheduler==3.10.4
+pydantic==2.10.6
+chinese-calendar==1.11.0
+json5==0.12.1

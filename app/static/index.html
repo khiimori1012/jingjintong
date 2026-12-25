@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>京津通</title>
+    <script defer src="/alpine.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #f6f7f9; color: #222; line-height: 1.5;
+        }
+        html:has(body.modal-open),
+        body.modal-open { overflow: hidden; overscroll-behavior: none; }
+        .layout { max-width: 1200px; margin: 0 auto; padding: 12px 20px 20px; }
+        .site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+        .site-header h1 { font-size: 20px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+        .site-header h1 .badge {
+            font-size: 12px; padding: 2px 8px; border-radius: 10px;
+            background: #e3f2fd; color: #1565c0; font-weight: 400; vertical-align: middle;
+        }
+        .header-brand { display: flex; align-items: center; }
+        .help-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 11px; }
+        .help-btn .help-icon {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 15px; height: 15px; border-radius: 999px;
+            background: #1976d2; color: white; font-size: 11px; font-weight: 600;
+        }
+        .login-bar { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+        .login-status-strip,
+        .login-bar-actions { display: contents; }
+        .status-dot { display: none; }
+        .status-main { display: inline; }
+        .status-sub { font-size: 10px; opacity: 0.7; }
+        .notify-count { margin-left: 4px; font-size: 11px; opacity: 0.7; font-weight: normal; }
+        .notify-count-empty { opacity: 0.6; }
+        .header-logout-btn { white-space: nowrap; }
+        .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+        .pill-ok { background: #e6f4ea; color: #137333; }
+        .pill-bad { background: #fce8e6; color: #b3261e; }
+        .pill-warn { background: #fef7e0; color: #b06000; }
+        .pill-info { background: #e3f2fd; color: #1565c0; }
+        .pill-dim { background: #eef0f2; color: #888; }
+
+        /* 朴素 toggle：两段 pill 风格 */
+        .toggle {
+            display: inline-flex; border: 1px solid #dcdfe2; border-radius: 6px;
+            overflow: hidden; cursor: pointer; user-select: none;
+            background: white; font-size: 12px;
+        }
+        .toggle > span {
+            padding: 4px 12px; transition: background 0.15s;
+        }
+        .toggle.on > .on-label { background: #1976d2; color: white; }
+        .toggle:not(.on) > .off-label { background: #eef0f2; color: #555; }
+        .toggle:not(.on) > .on-label,
+        .toggle.on > .off-label { color: #999; }
+
+        .card {
+            background: white; border-radius: 10px; padding: 12px 18px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 10px;
+        }
+        .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+        .card-actions { display: flex; gap: 8px; align-items: center; }
+
+        button, .btn {
+            padding: 7px 14px; border: none; border-radius: 6px; cursor: pointer;
+            font-size: 13px; font-weight: 500; transition: opacity 0.15s;
+        }
+        button:hover, .btn:hover { opacity: 0.85; }
+        button:disabled { cursor: not-allowed; opacity: 0.5; }
+        .btn-primary { background: #1976d2; color: white; }
+        .btn-secondary { background: #f1f3f4; color: #444; }
+        .btn-danger { background: #d33b27; color: white; }
+        .btn-ghost { background: transparent; color: #1976d2; padding: 7px 8px; }
+
+        .route-table-scroll { overflow-x: auto; }
+        .route-table-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+        .route-table-scroll :is(th, td) { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eef0f2; }
+        .route-trains-heading { width: 100%; min-width: 13rem; }
+        th { font-weight: 500; color: #555; background: #fafbfc; }
+        td .actions { display: flex; gap: 6px; }
+        td .actions button { padding: 4px 10px; font-size: 12px; }
+        td .toggle { font-size: 11px; }
+        td .toggle > span { padding: 3px 10px; }
+        td.dim { color: #999; }
+        .train-list { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+        .train-list span {
+            padding: 2px 8px; background: #eef2ff; color: #3730a3;
+            border-radius: 4px; font-size: 11px; font-family: monospace;
+        }
+        .route-table-scroll .train-list { display: flex; }
+        .route-table-scroll .train-list span { padding-inline: 6px; }
+        .route-submeta { font-size: 11px; color: #777; margin-top: 2px; line-height: 1.35; }
+        .route-trigger-today { color: #1565c0; font-weight: 600; white-space: nowrap; }
+        .route-expiry-warn { color: #b06000; font-weight: 500; white-space: nowrap; }
+        .route-expiry-chip { white-space: nowrap; }
+        .ended-routes-wrap {
+            margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e6ea;
+        }
+        .ended-routes-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        }
+        .ended-routes-toggle {
+            background: transparent; color: #666; font-size: 12px; padding: 4px 6px;
+        }
+        .ended-routes-toggle:hover { color: #1976d2; opacity: 1; }
+        .cal-temp-row {
+            display: flex; align-items: flex-start; gap: 10px;
+            border: 1px solid #e3e6e9; border-radius: 6px;
+            padding: 10px 12px; margin-bottom: 8px; background: #fffdf5;
+        }
+        .cal-temp-row-body { flex: 1; min-width: 0; }
+
+        /* mode-radio (方向选择) */
+        .mode-radio {
+            display: inline-flex; gap: 0; border: 1px solid #dcdfe2;
+            border-radius: 6px; overflow: hidden;
+        }
+        .mode-radio button {
+            padding: 8px 18px; background: white; border: none; font-size: 13px;
+            border-right: 1px solid #dcdfe2; color: #555; white-space: nowrap;
+        }
+        .mode-radio button:last-child { border-right: none; }
+        .mode-radio button.on { background: #1976d2; color: white; }
+
+        .route-cards-mobile { display: none; }
+        .route-card {
+            border: 1px solid #e5e8ec; border-radius: 12px;
+            padding: 12px; background: #fff;
+        }
+        .route-card-ended { background: #fafbfc; border-style: dashed; }
+        .route-card-head {
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+        }
+        .route-card-title {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            min-width: 0; flex: 1;
+        }
+        .route-card-od {
+            font-size: 15px; font-weight: 600; color: #1a1d21; white-space: nowrap;
+        }
+        .route-card-trains { margin-top: 10px; }
+        .route-card-trains .train-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .route-card-trains .train-list span {
+            padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500;
+        }
+        .route-card-meta {
+            margin-top: 10px; font-size: 13px; color: #5f6368; line-height: 1.55;
+        }
+        .route-card-meta > div + div { margin-top: 2px; }
+        .route-card-actions {
+            margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f2f5;
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+        }
+        .route-card-actions.two-col { grid-template-columns: repeat(2, 1fr); }
+        .route-card-actions button {
+            min-height: 38px; border-radius: 8px; font-size: 14px; padding: 6px 8px;
+        }
+        .route-card-delete-btn { background: #fce8e6; color: #c5221f; }
+        .route-card-delete-btn:hover { opacity: 0.88; }
+        .mobile-only-inline { display: none; }
+        .desktop-only-inline { display: inline; }
+        .cal-mobile-legend { display: none; }
+        .cal-holiday-mobile { display: none; }
+        .cal-marks-mobile { display: none; }
+        .cal-status-mobile { display: none; }
+        .cal-status-desktop { display: inline-flex; align-items: center; gap: 3px; }
+        .day-quick-plan { display: none; }
+
+        /* form */
+        .form-grid { display: grid; grid-template-columns: 100px 1fr; gap: 14px 16px; align-items: start; }
+        .form-grid > label,
+        .fg-od-item > label { padding-top: 8px; color: #555; font-size: 13px; }
+        .fg-od-pair, .fg-od-item { display: contents; }
+        .hint, .form-grid .hint { color: #888; font-size: 12px; margin-top: 4px; }
+        input[type=text], input[type=number], input[type=date], input[type=time], select {
+            padding: 7px 10px; border: 1px solid #dcdfe2; border-radius: 6px;
+            font-size: 13px; width: 100%; max-width: 280px; font-family: inherit; background: white;
+        }
+
+        /* 候选车次 checklist */
+        .train-query-tools {
+            display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+            margin: 6px 0; font-size: 13px; color: #555;
+        }
+        .train-query-tools label { display: flex; gap: 6px; align-items: center; }
+        .train-query-tools input[type=date] { width: auto; min-width: 0; padding: 6px 8px; }
+        .train-query-tools button { font-size: 12px; }
+        .train-query-tools .hint { margin: 0; }
+        .train-checklist {
+            border: 1px solid #dcdfe2; border-radius: 6px; max-height: 300px;
+            overflow-y: auto; background: white;
+        }
+        .train-row {
+            display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+            border-bottom: 1px solid #f0f1f3; font-size: 13px; cursor: pointer;
+        }
+        .train-row:last-child { border-bottom: none; }
+        .train-row:hover { background: #fafbfc; }
+        .train-row.on { background: #e3f2fd; }
+        .train-row.on .no { color: #0d47a1; }
+        .train-row input[type=checkbox] { width: auto; margin: 0; cursor: pointer; }
+        .train-row .no { font-family: monospace; font-weight: 500; color: #1565c0; min-width: 70px; }
+        .train-row .time { color: #555; font-size: 12px; flex: 1; }
+        .train-row .seats { font-size: 11px; color: #888; }
+
+        /* 席别多选 */
+        .seat-checks { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+        .seat-check {
+            padding: 6px 14px; border: 1px solid #dcdfe2; border-radius: 6px;
+            cursor: pointer; user-select: none; font-size: 13px; background: white;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .seat-check:has(input:checked) {
+            background: #e3f2fd; border-color: #1976d2; color: #0d47a1;
+        }
+        .seat-check input { margin: 0; }
+        .seat-check .order {
+            min-width: 16px; text-align: center; font-size: 10px; padding: 0 4px;
+            border-radius: 999px; background: #1976d2; color: white;
+        }
+
+        /* 座位图：1 排席位 */
+        .seat-map {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 12px; background: #f7f8fa; border-radius: 8px; margin-top: 4px;
+        }
+        .seat-cell {
+            width: 36px; height: 36px; border-radius: 6px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 13px; font-weight: 500; cursor: pointer;
+            border: 1px solid #c7c7cc; background: white; color: #555;
+            user-select: none;
+        }
+        .seat-cell.aisle {
+            border: none; background: transparent; cursor: default; width: 24px;
+            font-size: 10px; color: #aaa;
+        }
+        .seat-cell:not(.aisle):hover { border-color: #1976d2; }
+        .seat-cell.on { background: #1976d2; color: white; border-color: #1976d2; }
+        .seat-cell.window { border-bottom: 2px solid #888; }
+        .seat-meta { font-size: 11px; color: #888; margin-top: 6px; }
+
+        /* 乘车人 */
+        .contact-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .contact-row {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border: 1px solid #dcdfe2; border-radius: 6px;
+            cursor: pointer; user-select: none; background: white;
+            font-size: 13px;
+        }
+        .contact-row:has(input:checked) {
+            background: #e3f2fd; border-color: #1976d2; color: #0d47a1;
+        }
+        .contact-row input[type=checkbox] { margin: 0; }
+        .dim { color: #999; }
+
+        [x-cloak] { display: none !important; }
+
+        /* 统一弹窗框架（桌面端居中、手机端自动切换底部抽屉三段式） */
+        .modal-mask {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+            display: flex; align-items: center; justify-content: center; z-index: 100;
+            padding: 16px;
+        }
+        .modal {
+            background: white; border-radius: 10px; padding: 24px 28px;
+            max-width: 380px; width: 100%; text-align: center;
+            max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+        .sheet-handle { display: none; }
+        .modal-head {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 12px; flex-shrink: 0; text-align: left;
+        }
+        .modal-head-text { flex: 1; min-width: 0; }
+        .modal-close-x {
+            flex-shrink: 0; width: 28px; height: 28px; padding: 0;
+            border-radius: 999px; background: #f1f3f4; color: #555;
+            font-size: 18px; line-height: 1;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .modal-close-x:hover { background: #e5e8ec; opacity: 1; }
+        .modal-body {
+            flex: 1; min-height: 0; overflow-y: auto;
+            -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        }
+        .modal-foot {
+            flex-shrink: 0; margin-top: 16px;
+            display: flex; gap: 8px; justify-content: flex-end;
+        }
+        .modal img { width: 220px; height: 220px; border: 1px solid #eef0f2; border-radius: 6px; }
+        .modal h3 { margin-bottom: 8px; font-size: 17px; }
+        .modal p { color: #555; font-size: 13px; margin-top: 12px; }
+        .modal .login-reauth-note {
+            margin: 0 0 12px; padding: 8px 10px; border-radius: 6px;
+            background: #eef5fd; color: #1565c0; font-size: 12px; line-height: 1.5;
+            text-align: left;
+        }
+        .modal.login-modal {
+            max-width: 400px; text-align: center; padding: 24px 28px;
+        }
+        .modal.login-modal .modal-head {
+            position: relative; justify-content: center; text-align: center; margin-bottom: 6px;
+        }
+        .modal.login-modal .modal-head-text { padding: 0 32px; }
+        .modal.login-modal .modal-close-x { position: absolute; right: 0; top: 0; }
+        .modal.login-modal .modal-foot { justify-content: center; }
+        .modal.form-modal { max-width: 680px; text-align: left; }
+        .modal.form-modal .modal-body { padding-top: 8px; }
+        .qr-auth-box {
+            margin-top: 12px; padding: 12px;
+            border: 1px dashed #c8d6e5; border-radius: 8px;
+            background: #f8fbff; text-align: left;
+        }
+        .qr-auth-label {
+            font-size: 12px; color: #445; font-weight: 500; margin-bottom: 8px;
+        }
+        .qr-auth-actions {
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .qr-auth-actions .btn,
+        .qr-auth-actions button {
+            display: block; width: 100%; text-align: center;
+            padding: 9px 12px; font-size: 13px; line-height: 1.4;
+        }
+        .qr-auth-hint {
+            margin-top: 8px; font-size: 12px; color: #667; line-height: 1.45;
+        }
+        .qr-auth-fallback {
+            margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;
+        }
+        .qr-auth-fallback-tip {
+            font-size: 12px; color: #b06000; margin-bottom: 6px;
+        }
+        .qr-auth-fallback input {
+            width: 100%; max-width: none; padding: 6px 8px; font-size: 12px;
+            font-family: monospace;
+        }
+        .modal .close { margin-top: 16px; }
+
+        /* 通知配置 modal */
+        .notify-modal {
+            max-width: 560px; text-align: left; padding: 24px 28px;
+        }
+        .notify-modal h3 { margin-bottom: 4px; font-size: 17px; }
+        .notify-sub { color: #888; font-size: 12px; line-height: 1.55; margin-bottom: 14px; margin-top: 0; }
+        .notify-sub.warn { color: #b06000; }
+        .notify-sub code {
+            font-family: monospace; background: #eef0f2; padding: 0 4px;
+            border-radius: 3px; font-size: 11px;
+        }
+        .notify-alert {
+            background: #fce8e6; color: #b3261e; padding: 8px 12px;
+            border-radius: 6px; font-size: 12px; margin-bottom: 14px;
+        }
+        .notify-section { margin-bottom: 18px; }
+        .notify-section:last-of-type { margin-bottom: 0; }
+        .notify-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .notify-section-title { font-size: 13px; font-weight: 600; color: #333; }
+        .notify-field-label { display: block; font-size: 12px; color: #777; margin-bottom: 6px; }
+        .notify-key-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .notify-key-row input[type=text] { max-width: 280px; flex: 1; min-width: 200px; }
+        .notify-key-mask {
+            display: inline-flex; align-items: center;
+            padding: 7px 12px; border: 1px solid #dcdfe2; border-radius: 6px;
+            background: #fafbfc; color: #555; font-family: monospace;
+            font-size: 13px; letter-spacing: 3px; min-width: 200px;
+        }
+        .notify-key-mask.clearing {
+            color: #b3261e; text-decoration: line-through; opacity: 0.7; letter-spacing: 3px;
+        }
+        .btn-mini { padding: 5px 10px; font-size: 12px; }
+        .btn-mini-danger { color: #b3261e; }
+        .notify-actions { margin-top: 18px; display: flex; gap: 8px; justify-content: flex-end; }
+
+        /* 使用说明 modal */
+        .help-modal {
+            max-width: 640px; text-align: left; max-height: 86vh; padding: 24px 28px;
+        }
+        .help-modal h3 { margin-bottom: 4px; font-size: 18px; }
+        .help-modal .help-sub { color: #777; font-size: 12px; margin-bottom: 14px; }
+        .help-section { margin-bottom: 18px; }
+        .help-section:last-of-type { margin-bottom: 0; }
+        .help-section h4 {
+            font-size: 13px; font-weight: 600; color: #1976d2;
+            margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #eef0f2;
+        }
+        .help-section ul { list-style: none; padding: 0; margin: 0; font-size: 13px; line-height: 1.85; color: #444; }
+        .help-section li { padding: 2px 0; }
+        .help-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 13px; line-height: 1.7; color: #444; }
+        .help-row .help-tag { flex-shrink: 0; min-width: 64px; }
+        .help-row .cal-status { flex-shrink: 0; white-space: nowrap; }
+        .help-section p { font-size: 13px; line-height: 1.75; color: #444; margin: 0 0 6px; }
+        .help-step { display: flex; gap: 10px; padding: 4px 0; font-size: 13px; line-height: 1.7; color: #444; }
+        .help-step-num {
+            flex-shrink: 0; width: 20px; height: 20px; border-radius: 999px;
+            background: #1976d2; color: white; font-size: 11px; font-weight: 600;
+            display: inline-flex; align-items: center; justify-content: center; margin-top: 2px;
+        }
+        .help-step-body { flex: 1; }
+        .help-modal .help-close { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+        .empty { text-align: center; padding: 32px; color: #999; font-size: 13px; }
+        a { color: #1976d2; text-decoration: none; cursor: pointer; }
+        .row { display: flex; gap: 12px; align-items: center; }
+        .right { margin-left: auto; }
+        .toast {
+            position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+            background: #323232; color: white; padding: 10px 20px; border-radius: 6px; font-size: 13px;
+            z-index: 200; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        /* 日历视图：去/回程日按月展示 */
+        .cal-head-bar { flex-wrap: wrap; row-gap: 8px; }
+        .card h2.cal-title { margin: 0 auto 0 0; }
+        .cal-refresh-btn { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+        .cal-nav { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .cal-nav .month-label { font-size: 14px; font-weight: 600; color: #222; min-width: 96px; text-align: center; }
+        .cal-nav button { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+        .calendar { margin-top: 12px; border: 1px solid #dfe3e8; border-radius: 8px; overflow: hidden; background: white; }
+        .cal-header { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: #f8f9fb; border-bottom: 1px solid #dfe3e8; }
+        .cal-header > div { padding: 6px 10px; font-size: 12px; font-weight: 500; color: #5f6368; text-align: center; }
+        .cal-header > div.cal-weekend { color: #8a5300; }
+        .cal-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        .cal-cell {
+            position: relative;
+            min-height: 58px; padding: 5px 7px;
+            border-right: 1px solid #eceff2; border-bottom: 1px solid #eceff2;
+            display: flex; flex-direction: column; gap: 3px;
+            font-size: 13px; background: #ffffff;
+        }
+        .cal-cell:nth-child(7n) { border-right: none; }
+        .cal-cell:hover { background: #f8fafd; }
+        /* 周末与法定节假日仅用极浅底色轻柔区分，绝不整格刷蓝/刷绿或盖蒙版 */
+        .cal-cell.cal-weekend { background: #fafbfc; }
+        .cal-cell.cal-holiday { background: #fff6f5; }
+        .cal-cell.cal-lieu { background: #ffffff; }
+        /* 跨月日期：去掉半透明灰遮罩，只用浅灰白底 + 淡色日期数字 */
+        .cal-cell.cal-other-month { background: #f4f6f8; }
+        .cal-cell.cal-other-month .cal-day { color: #9aa0a6; font-weight: 400; }
+        /* 预售期外未开售日期：去掉斜纹蒙版，保持干净白底，仅调淡日期数字 */
+        .cal-cell.cal-outside-presale .cal-day { color: #9aa0a6; font-weight: 400; }
+        /* 今天：清爽细蓝内边框 + 蓝色圆圈数字 */
+        .cal-cell.cal-today { background: #f8fbff; box-shadow: inset 0 0 0 1.5px #1976d2; }
+        .cal-row-top {
+            display: flex; align-items: center; gap: 4px; min-height: 20px;
+        }
+        .cal-day {
+            margin-left: auto;
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 20px; height: 20px; padding: 0 5px;
+            border-radius: 999px;
+            font-size: 12px; font-weight: 600; color: #202124;
+        }
+        .cal-cell.cal-today .cal-day { background: #1976d2; color: white; }
+        .cal-holiday-name {
+            font-size: 11px; color: #c5221f; font-weight: 600; line-height: 1.2;
+        }
+        .cal-cell.cal-lieu .cal-holiday-name { color: #8a5300; font-weight: 500; }
+        /* 回家/上班计划标记：干净高对比彩色文字，不刷整格底色、不加粗蓝边 */
+        .cal-marks { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+        .cal-marks.cal-marks-mobile { display: none; }
+        .cal-mark { font-size: 11px; line-height: 1.3; font-weight: 500; }
+        .cal-mark-out { color: #137333; }
+        .cal-mark-ret { color: #1565c0; }
+        .cal-mark-force { font-weight: 600; }
+        .cal-mark-skip { text-decoration: line-through; opacity: 0.5; font-weight: 400; }
+        /* 状态 pill：日历格里聚合该日的购买/抢票状态，点击查看详情 */
+        .cal-status {
+            display: inline-flex; align-items: center; gap: 3px;
+            font-size: 11px; font-weight: 500; line-height: 1.4;
+            padding: 1px 6px; border-radius: 3px; cursor: pointer;
+            border: 1px solid transparent; user-select: none;
+            align-self: flex-start; margin-top: 2px;
+        }
+        .cal-status-row {
+            display: flex; flex-wrap: wrap; gap: 3px;
+            align-self: flex-start; margin-top: 2px;
+        }
+        .cal-status-row .cal-status { margin-top: 0; align-self: auto; }
+        .cal-status:hover { filter: brightness(0.96); border-color: rgba(0,0,0,0.08); }
+        .cal-status .cal-status-count {
+            font-size: 10px; opacity: 0.75; font-weight: 400;
+        }
+        .cal-status-ok      { background: #e6f4ea; color: #137333; }
+        .cal-status-info    { background: #e8f0fe; color: #1967d2; }
+        .cal-status-pending { background: #fef7e0; color: #b06000; }
+        .cal-status-changed { background: #ffeada; color: #a04500; }
+        .cal-status-fail    { background: #fce8e6; color: #b3261e; }
+        .cal-status-dim     { background: #eef0f2; color: #888; text-decoration: line-through; }
+
+        /* 详情弹窗：当日车票 + 抢票尝试 */
+        .day-modal { max-width: 540px; text-align: left; max-height: 86vh; }
+        .day-modal h3 { margin-bottom: 4px; }
+        .day-modal .day-sub { color: #777; font-size: 12px; margin-bottom: 12px; }
+        .day-section-title {
+            font-size: 13px; font-weight: 600; color: #444;
+            margin: 16px 0 8px; display: flex; align-items: center; gap: 6px;
+        }
+        .day-section-title:first-of-type { margin-top: 0; }
+        .day-section-title .pill { font-size: 10px; }
+        .day-empty { color: #999; font-size: 12px; padding: 6px 0; }
+        .ticket-card {
+            border: 1px solid #e3e6e9; border-radius: 6px;
+            padding: 10px 12px; margin-bottom: 8px; background: #fafbfc;
+        }
+        .ticket-card.ticket-pending { background: #fffbe6; border-color: #f0d68c; }
+        .ticket-card.ticket-cancel  { background: #f6f7f9; opacity: 0.75; }
+        .ticket-card.ticket-changed { background: #fff4ea; border-color: #f0c896; }
+        .ticket-card .tc-head {
+            display: flex; align-items: baseline; gap: 8px;
+            margin-bottom: 6px; flex-wrap: wrap;
+        }
+        .ticket-card .tc-train {
+            font-family: monospace; font-weight: 600; color: #1565c0;
+            font-size: 14px;
+        }
+        .ticket-card .tc-time { color: #444; font-size: 13px; }
+        .ticket-card .tc-row {
+            display: flex; align-items: baseline; gap: 8px;
+            font-size: 12px; color: #555; margin-top: 4px; flex-wrap: wrap;
+        }
+        .ticket-card .tc-row .tc-label { color: #888; min-width: 56px; }
+        .ticket-card .tc-row .tc-value { color: #222; }
+        .ticket-card .tc-status-tag {
+            margin-left: auto; font-size: 11px; padding: 1px 8px;
+            border-radius: 3px; font-weight: 500;
+        }
+        .grab-card {
+            border-left: 3px solid #dcdfe2;
+            padding: 8px 10px; margin-bottom: 6px; background: #fafbfc;
+            font-size: 12px; color: #555;
+        }
+        .grab-card.grab-success { border-left-color: #137333; }
+        .grab-card.grab-failed  { border-left-color: #b3261e; }
+        .grab-card.grab-error   { border-left-color: #b06000; }
+        .grab-card.grab-info    { border-left-color: #1967d2; background: #f4f8ff; }
+        .grab-card.grab-info .grab-head strong { color: #1967d2; }
+        .grab-card.grab-skipped { border-left-color: #b0b4b8; }
+        .grab-card .grab-head {
+            display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+            margin-bottom: 4px;
+        }
+        .grab-card .grab-time { font-family: monospace; font-size: 11px; color: #666; }
+        .grab-card .grab-route { font-weight: 500; color: #222; }
+        .grab-card .grab-meta { font-size: 11px; color: #777; line-height: 1.5; }
+        .grab-card .grab-meta .mono { font-family: monospace; color: #444; }
+        .grab-card .grab-tail {
+            margin-top: 4px; padding: 4px 6px;
+            background: #1f2024; color: #e0e0e0;
+            border-radius: 3px; font-family: monospace; font-size: 10px;
+            white-space: pre-wrap; word-break: break-word;
+            max-height: 120px; overflow-y: auto;
+        }
+        /* +/− 操作按钮：默认隐藏，cell hover 时浮现到右下角；触屏设备无 hover 则常驻 */
+        .cal-actions {
+            position: absolute; right: 4px; bottom: 4px;
+            display: flex; gap: 3px;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.12s;
+            z-index: 3;
+        }
+        .cal-cell:hover .cal-actions { opacity: 1; pointer-events: auto; }
+        @media (hover: none) {
+            .cal-actions {
+                position: static; opacity: 1; pointer-events: auto;
+                margin-top: auto; padding-top: 2px;
+            }
+        }
+        .cal-btn {
+            font-size: 11px; padding: 1px 6px; line-height: 1.4;
+            border: 1px solid; border-radius: 3px; cursor: pointer;
+            user-select: none; font-family: inherit; background: white;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+        .cal-btn-home { color: #137333; border-color: #9bc8a3; }
+        .cal-btn-home.on { color: white; background: #137333; border-color: #137333; }
+        .cal-btn-work { color: #1565c0; border-color: #90c4f0; }
+        .cal-btn-work.on { color: white; background: #1565c0; border-color: #1565c0; }
+        .cal-btn:hover { opacity: 0.8; }
+        .cal-fallback-banner {
+            background: #fef7e0; border: 1px solid #f0d68c; color: #5f4500;
+            padding: 8px 12px; border-radius: 6px; font-size: 12px;
+            margin-top: 8px;
+        }
+        /* 日历单元格弹窗：路线动作选择 */
+        .cal-modal-row {
+            display: flex; align-items: flex-start; gap: 10px;
+            border: 1px solid #e3e6e9; border-radius: 6px;
+            padding: 10px 12px; margin-bottom: 8px; background: #fafbfc;
+            cursor: pointer; user-select: none;
+        }
+        .cal-modal-row:hover { border-color: #c6cbd0; }
+        .cal-modal-row.on { background: #eef5ff; border-color: #1976d2; }
+        .cal-modal-row.off { background: #fafbfc; opacity: 0.72; }
+        .cal-modal-row .cmr-check {
+            margin: 2px 0 0 0; width: 16px; height: 16px; flex-shrink: 0;
+            cursor: pointer;
+        }
+        .cal-modal-row-body { flex: 1; min-width: 0; }
+        .cal-modal-row-head {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+        .cal-modal-row-meta {
+            font-size: 12px; color: #555; line-height: 1.6;
+        }
+        .cal-modal-row-meta .train-list span {
+            padding: 1px 6px; background: #eef2ff; color: #3730a3;
+            border-radius: 3px; font-size: 11px; font-family: monospace;
+            margin-right: 4px;
+        }
+        .cal-modal-empty {
+            text-align: center; color: #999; font-size: 13px;
+            padding: 28px 12px;
+        }
+        .cal-modal-row-head .cmr-route {
+            font-size: 13px; color: #333; font-weight: 500;
+        }
+        .cal-modal-row-head .train-list span {
+            padding: 2px 6px; font-size: 11px; font-family: monospace;
+            background: #eef2ff; color: #3730a3; border-radius: 3px;
+        }
+        /* 新建临时任务区域 */
+        .cal-modal-temp {
+            margin-top: 12px; padding-top: 12px; border-top: 1px dashed #d8dbde;
+        }
+        .cal-modal-temp-toggle {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            background: #f7f8fa; border: 1px dashed #c6cbd0; border-radius: 6px;
+            padding: 8px 12px; font-size: 13px; color: #444; width: 100%;
+            text-align: left; cursor: pointer;
+        }
+        .cal-modal-temp-toggle:hover { background: #eef5ff; border-color: #1976d2; color: #1565c0; }
+        .cal-modal-temp-form {
+            margin-top: 8px; padding: 12px; border: 1px solid #d8dbde;
+            border-radius: 6px; background: #fafbfc;
+        }
+        .cal-modal-temp-head {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .cal-modal-temp-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+            font-size: 13px;
+        }
+        .cal-modal-temp-row .cmtf-label {
+            min-width: 56px; color: #666; font-size: 12px; flex-shrink: 0;
+        }
+        .cmtf-od-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .cmtf-select, .cmtf-time { max-width: 130px; font-size: 12px; padding: 4px 8px; }
+
+        /* 手机竖屏响应式全面重排（<= 768px；电脑端 > 768px 保持原样） */
+        @media (max-width: 768px) {
+            .layout {
+                padding: 10px 10px calc(24px + env(safe-area-inset-bottom));
+            }
+            .mobile-only-inline { display: inline; }
+            .desktop-only-inline { display: none; }
+
+            /* 顶栏两层重构 */
+            .site-header {
+                display: grid;
+                grid-template-columns: 1fr auto auto;
+                grid-template-areas:
+                    "brand help logout"
+                    "card  card card";
+                align-items: center;
+                column-gap: 8px;
+                row-gap: 10px;
+                margin-bottom: 12px;
+            }
+            .header-brand { grid-area: brand; min-width: 0; }
+            .site-header h1 { font-size: 19px; gap: 6px; white-space: nowrap; }
+            .site-header h1 .badge { font-size: 11px; padding: 2px 7px; }
+            .header-help-btn {
+                grid-area: help;
+                background: #fff; border: 1px solid #dfe3e8; border-radius: 10px;
+                padding: 6px 10px; font-size: 13px; color: #333; white-space: nowrap;
+            }
+            .header-logout-btn {
+                grid-area: logout;
+                padding: 6px 4px; font-size: 13px; white-space: nowrap;
+            }
+            .login-bar {
+                grid-area: card; margin-left: 0;
+                display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+                background: #fff; border-radius: 14px; padding: 12px;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            }
+            .login-status-strip {
+                display: flex; align-items: center; gap: 6px; width: 100%;
+            }
+            .bound-user-pill { flex-shrink: 0; border-radius: 10px; padding: 9px 10px; font-size: 12px; }
+            .login-status-pill {
+                flex: 1; min-width: 0;
+                display: flex; align-items: center; justify-content: space-between;
+                gap: 6px 8px; flex-wrap: wrap;
+                border-radius: 10px; padding: 9px 12px; font-size: 13px;
+            }
+            .status-dot {
+                display: inline-block; width: 7px; height: 7px;
+                border-radius: 999px; background: currentColor; flex-shrink: 0;
+            }
+            .status-main { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+            .status-sep { display: none; }
+            .status-sub { font-size: 12px; opacity: 0.85; white-space: nowrap; }
+            .login-bar-actions {
+                display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%;
+            }
+            .header-login-btn {
+                order: 1; width: 100%; min-height: 42px;
+                border-radius: 10px; font-size: 14px; font-weight: 500;
+                padding: 8px 10px; background: #f3f5f8; color: #222;
+            }
+            .header-login-btn.login-cta-unauthed { background: #1976d2; color: #fff; }
+            .header-notify-btn {
+                order: 2; width: 100%; min-height: 42px;
+                border-radius: 10px; font-size: 14px; font-weight: 500;
+                padding: 8px 10px; background: #f3f5f8; color: #222;
+            }
+            .header-notify-btn .notify-count { font-size: 13px; opacity: 0.85; margin-left: 0; }
+
+            /* 卡片与任务区竖屏卡片化 */
+            .card {
+                border-radius: 14px; padding: 14px 12px; margin-bottom: 12px;
+            }
+            .card h2 { font-size: 17px; }
+            .card .card-actions .btn-primary {
+                min-height: 36px; border-radius: 10px; padding: 6px 14px; font-size: 14px;
+            }
+            .route-table-scroll { display: none !important; }
+            .route-cards-mobile { display: flex; flex-direction: column; gap: 10px; }
+            .route-card .toggle { border-radius: 8px; font-size: 13px; flex-shrink: 0; }
+            .route-card .toggle > span { padding: 6px 12px; min-height: 32px; display: inline-flex; align-items: center; }
+            .ended-routes-wrap { margin-top: 12px; padding-top: 10px; }
+            .ended-routes-bar { flex-wrap: nowrap; gap: 6px; }
+            .ended-routes-toggle { font-size: 13px; padding: 6px 2px; text-align: left; }
+            .ended-routes-bar .btn-mini-danger { font-size: 13px; padding: 6px 4px; white-space: nowrap; flex-shrink: 0; }
+
+            /* 行程日历瘦身 */
+            .cal-head-bar {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                grid-template-areas:
+                    "title refresh"
+                    "nav   nav";
+                align-items: center;
+                row-gap: 10px; column-gap: 8px;
+            }
+            .card h2.cal-title { grid-area: title; margin: 0; }
+            .cal-refresh-btn {
+                grid-area: refresh; margin: 0;
+                background: #fff; border: 1px solid #dfe3e8; border-radius: 10px;
+                padding: 6px 12px; font-size: 13px; color: #222; min-height: 34px;
+            }
+            .cal-nav {
+                grid-area: nav; width: 100%;
+                display: grid; grid-template-columns: auto 1fr auto auto;
+                align-items: center; gap: 6px;
+                background: #f4f6f9; border-radius: 12px; padding: 6px;
+            }
+            .cal-nav button {
+                background: #fff; border: 1px solid #e2e6eb; border-radius: 8px;
+                padding: 6px 10px; font-size: 13px; color: #333; min-height: 34px;
+            }
+            .cal-nav-prev { order: 1; }
+            .cal-nav-month { order: 2; min-width: 0; font-size: 15px; font-weight: 600; text-align: center; }
+            .cal-nav-today { order: 3; }
+            .cal-nav-next { order: 4; padding-inline: 12px !important; }
+            .calendar { border-radius: 12px; margin-top: 10px; }
+            .cal-header > div { padding: 8px 2px; font-size: 12px; }
+            .cal-cell {
+                min-width: 0; min-height: 68px; padding: 5px 2px;
+                align-items: center; text-align: center; gap: 2px; overflow: hidden;
+            }
+            .cal-cell:active { background: #edf3fc; }
+            .cal-row-top {
+                flex-direction: column; align-items: center; justify-content: flex-start;
+                gap: 2px; width: 100%; min-height: 0;
+            }
+            .cal-day {
+                order: 1; margin-left: 0;
+                min-width: 24px; height: 24px; padding: 0 4px; font-size: 13px;
+            }
+            .cal-holiday-desktop { display: none; }
+            .cal-holiday-mobile {
+                order: 2; display: block; max-width: 100%;
+                font-size: 10px; font-weight: 600; line-height: 1.2; color: #c5221f;
+                overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            }
+            .cal-cell.cal-lieu .cal-holiday-mobile { color: #8a5300; font-weight: 500; }
+            .cal-marks.cal-marks-desktop { display: none; }
+            .cal-marks.cal-marks-mobile {
+                display: flex; justify-content: center; align-items: center;
+                gap: 3px; width: 100%;
+            }
+            .cal-marks-mobile .cal-mark { font-size: 11px; line-height: 1.25; font-weight: 600; }
+            .cal-status-row {
+                width: 100%; flex-direction: column; align-items: center;
+                gap: 2px; margin-top: 1px; align-self: center;
+            }
+            .cal-status-desktop { display: none; }
+            .cal-status-mobile { display: inline; }
+            .cal-status-row .cal-status {
+                font-size: 9.5px; line-height: 1.3; padding: 1px 3px;
+                letter-spacing: -0.2px; border-radius: 4px;
+                max-width: 100%; white-space: nowrap; gap: 0; justify-content: center;
+            }
+            .cal-actions { display: none !important; }
+            .cal-mobile-legend {
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+                gap: 4px 10px; padding: 10px 4px 2px;
+                font-size: 12px; color: #666; line-height: 1.5;
+            }
+            .cal-legend-dot { font-weight: 700; margin-right: 2px; }
+
+            /* 当日详情顶部快捷改计划栏 */
+            .day-quick-plan {
+                display: block;
+                background: #f5f9ff; border: 1px solid #dbeafe; border-radius: 12px;
+                padding: 12px; margin-bottom: 14px;
+            }
+            .day-quick-plan-title {
+                font-size: 12px; color: #3b4a5e; margin-bottom: 10px;
+            }
+            .day-quick-plan-btns {
+                display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+            }
+            .day-quick-btn {
+                min-height: 44px; border-radius: 10px; font-size: 14px; font-weight: 600;
+                padding: 8px 10px; border: 1.5px solid; background: #fff;
+            }
+            .day-quick-btn.home { color: #137333; border-color: #86c596; }
+            .day-quick-btn.home.on { background: #137333; border-color: #137333; color: #fff; }
+            .day-quick-btn.work { color: #1565c0; border-color: #90c4f0; }
+            .day-quick-btn.work.on { background: #1565c0; border-color: #1565c0; color: #fff; }
+
+            /* 全部 7 类弹窗切换底部抽屉（三段吸顶吸底 + 安全区） */
+            .modal-mask {
+                align-items: flex-end; justify-content: center; padding: 0;
+                background: rgba(15, 23, 42, 0.48);
+            }
+            .modal,
+            .modal.login-modal,
+            .modal.notify-modal,
+            .modal.help-modal,
+            .modal.day-modal,
+            .modal.form-modal,
+            .modal.cal-action-modal,
+            .modal.dryrun-modal {
+                width: 100%; max-width: 100%;
+                max-height: 88vh; max-height: 88dvh;
+                border-radius: 16px 16px 0 0;
+                padding: 0; margin: 0; text-align: left;
+                display: flex; flex-direction: column; overflow: hidden;
+            }
+            .sheet-handle {
+                display: block; width: 36px; height: 4px; border-radius: 999px;
+                background: #d1d5db; margin: 10px auto 4px; flex-shrink: 0;
+            }
+            .modal-head,
+            .modal.login-modal .modal-head {
+                position: static; justify-content: space-between; text-align: left;
+                padding: 8px 16px 12px; margin-bottom: 0;
+                border-bottom: 1px solid #eef0f2; background: #fff;
+            }
+            .modal.login-modal .modal-head-text { padding: 0; }
+            .modal.login-modal .modal-close-x { position: static; }
+            .modal h3,
+            .notify-modal h3,
+            .help-modal h3,
+            .day-modal h3 {
+                font-size: 18px; font-weight: 600; margin-bottom: 2px;
+                display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            }
+            .day-modal .day-sub,
+            .help-modal .help-sub,
+            .notify-modal .notify-sub { margin-bottom: 0; }
+            .modal-close-x {
+                width: 34px; height: 34px; font-size: 20px;
+                background: #f1f3f5; color: #444;
+            }
+            .modal-body {
+                padding: 14px 16px 18px;
+                touch-action: pan-y;
+            }
+            .modal.form-modal .modal-body { padding-top: 14px; }
+            .modal.login-modal .modal-body { text-align: center; }
+            .modal.login-modal img { width: 188px; height: 188px; }
+            .modal-foot,
+            .notify-actions,
+            .help-modal .help-close,
+            .modal.login-modal .modal-foot {
+                margin-top: 0;
+                padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+                border-top: 1px solid #eef0f2; background: #fff;
+                display: flex; gap: 10px; justify-content: stretch;
+            }
+            .modal-foot button,
+            .notify-actions button,
+            .help-modal .help-close button {
+                min-height: 44px; border-radius: 10px; font-size: 15px; font-weight: 500;
+                flex: 1; margin-left: 0 !important;
+            }
+            .modal-foot .btn-primary,
+            .notify-actions .btn-primary { flex: 1.5; }
+
+            /* 移动端表单防放大（16px）+ 100% 宽度 + 规整网格 */
+            .form-grid { grid-template-columns: 1fr; gap: 6px; }
+            .form-grid > label,
+            .fg-od-item > label {
+                padding-top: 10px; font-size: 13px; font-weight: 600; color: #333;
+            }
+            .form-grid > label:first-child { padding-top: 0; }
+            .fg-od-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+            .fg-od-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+            .fg-od-item > label { padding-top: 10px; }
+            input[type=text], input[type=number], input[type=date], input[type=time], select,
+            .notify-key-row input[type=text],
+            .qr-auth-fallback input,
+            .cmtf-select, .cmtf-time {
+                font-size: 16px !important;
+                max-width: none !important;
+                width: 100%;
+                min-height: 44px;
+                padding: 10px 12px;
+                border-radius: 10px;
+                min-width: 0;
+            }
+            .mode-radio {
+                display: grid; width: 100%; border-radius: 10px;
+            }
+            .mode-radio-3 { grid-template-columns: repeat(3, 1fr); }
+            .mode-radio-2 { grid-template-columns: repeat(2, 1fr); }
+            .mode-radio-2x2 { grid-template-columns: repeat(2, 1fr); }
+            .mode-radio button {
+                min-height: 42px; padding: 8px 6px; font-size: 14px;
+                text-align: center;
+            }
+            .mode-radio-2x2 button:nth-child(1),
+            .mode-radio-2x2 button:nth-child(2) { border-bottom: 1px solid #dcdfe2; }
+            .mode-radio-2x2 button:nth-child(2n) { border-right: none; }
+            .seat-check, .contact-row {
+                min-height: 38px; padding: 6px 12px; border-radius: 8px; font-size: 13px;
+            }
+            .seat-map {
+                display: flex; width: 100%; justify-content: center;
+                gap: 6px; padding: 12px 8px; border-radius: 10px;
+            }
+            .seat-cell { width: 40px; height: 40px; border-radius: 8px; font-size: 14px; }
+            .seat-cell.aisle { width: 26px; }
+            .train-row { min-height: 44px; padding: 10px 12px; flex-wrap: wrap; gap: 6px 10px; }
+            .train-row .no { min-width: 58px; }
+            .train-row .time { min-width: 150px; }
+            .qr-auth-actions .btn,
+            .qr-auth-actions button {
+                min-height: 44px; border-radius: 10px; font-size: 14px;
+                display: flex; align-items: center; justify-content: center;
+            }
+            .notify-key-row { width: 100%; gap: 8px; }
+            .notify-key-mask {
+                flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+                min-height: 42px; border-radius: 10px;
+            }
+            .cal-modal-temp-row { flex-direction: column; align-items: stretch !important; gap: 6px; }
+            .cmtf-od-row {
+                display: grid; grid-template-columns: 1fr auto 1fr;
+                align-items: center; gap: 8px; width: 100%;
+            }
+            .day-section-title { flex-wrap: wrap; }
+            .cal-temp-row { flex-wrap: wrap; }
+            .help-row { flex-wrap: wrap; row-gap: 4px; }
+            .help-row .help-tag { min-width: auto; }
+            .ticket-card .tc-row { word-break: break-word; }
+            .grab-card .grab-tail { word-break: break-all; overflow-wrap: anywhere; }
+            .toast {
+                bottom: calc(20px + env(safe-area-inset-bottom));
+                max-width: calc(100vw - 32px); width: max-content;
+                text-align: center; line-height: 1.45; border-radius: 10px;
+                padding: 10px 16px; white-space: normal; word-break: break-word;
+            }
+        }
+    </style>
+</head>
+<body>
+<div x-data="trainApp()" x-effect="syncBodyScrollLock(hasOpenModal)" @keydown.escape.window="onEscapeKey()" class="layout">
+    <header class="site-header">
+        <div class="header-brand">
+            <h1>京津通 <span class="badge">v0.8.35</span></h1>
+        </div>
+        <button class="btn-secondary help-btn header-help-btn" @click="openHelp()" title="图例与使用方法">
+            <span class="help-icon">?</span><span>使用说明</span>
+        </button>
+        <div class="login-bar">
+            <div class="login-status-strip">
+                <template x-if="me.logged_in && me.bound_user_name && !login.logged_in">
+                    <span class="pill pill-info bound-user-pill" x-text="me.bound_user_name"></span>
+                </template>
+
+                <template x-if="login.logged_in">
+                    <span :class="'pill login-status-pill ' + (
+                              loginFreshness() === 'expiring' ? 'pill-bad'
+                            : loginFreshness() === 'stale'    ? 'pill-warn'
+                            :                                   'pill-ok')"
+                          :title="loginFreshnessHint()">
+                        <span class="status-main">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            <span>12306 已登录 · <strong x-text="login.user_name || me.bound_user_name || '获取中…'"></strong></span>
+                        </span>
+                        <span class="status-sub" x-show="login.last_keepalive_at || loginFreshness() === 'stale' || loginFreshness() === 'expiring'">
+                            <span class="status-sep" x-show="login.last_keepalive_at"> · </span>
+                            <span x-show="login.last_keepalive_at" x-text="'活跃 ' + formatHeartbeat(login.last_keepalive_at)"></span>
+                            <span x-show="loginFreshness() === 'stale' || loginFreshness() === 'expiring'"
+                                  style="margin-left: 4px;"
+                                  x-text="loginFreshness() === 'expiring' ? '· 接近过期' : '· 建议刷新'"></span>
+                        </span>
+                    </span>
+                </template>
+                <template x-if="!login.logged_in && !login.in_progress">
+                    <span class="pill pill-bad login-status-pill">
+                        <span class="status-main">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            <span>12306 未登录</span>
+                        </span>
+                    </span>
+                </template>
+                <template x-if="login.in_progress">
+                    <span class="pill pill-warn login-status-pill">
+                        <span class="status-main">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            <span>扫码中</span>
+                        </span>
+                    </span>
+                </template>
+            </div>
+            <div class="login-bar-actions">
+                <button class="btn-secondary header-notify-btn" @click="openNotifyConfig()" :title="notifyButtonTitle">
+                    <span>通知</span>
+                    <span x-show="notifyConfiguredCount > 0"
+                          class="notify-count"
+                          x-text="' · ' + notifyConfiguredCount"></span>
+                    <span x-show="notifyConfiguredCount === 0"
+                          class="notify-count notify-count-empty"> · 未配置</span>
+                </button>
+                <button class="header-login-btn"
+                        :class="login.logged_in ? 'btn-secondary' : 'btn-secondary login-cta-unauthed'"
+                        @click="openLogin()">
+                    <span x-text="login.logged_in ? '重新登录 12306' : '扫码登录 12306'"></span>
+                </button>
+            </div>
+        </div>
+        <button class="btn-ghost header-logout-btn" @click="webappLogout()" title="仅退出当前浏览器页面，不影响后台 12306 登录与自动抢票">退出页面</button>
+    </header>
+
+    <!-- 路线列表 -->
+    <div class="card">
+        <div class="card-actions" style="margin-bottom: 12px;">
+            <h2 id="route-list-title" style="margin: 0;">抢票任务</h2>
+            <button class="btn-primary right" @click="openForm()">+ 新增任务</button>
+        </div>
+        <div class="route-table-scroll" x-show="activeRoutes.length > 0" tabindex="0" role="region" aria-labelledby="route-list-title">
+            <table>
+                <thead>
+                    <tr>
+                        <th>模式</th>
+                        <th>方向</th>
+                        <th>出发→到达</th>
+                        <th class="route-trains-heading">车次（发车时间）</th>
+                        <th>候补</th>
+                        <th>下次抢票与有效期</th>
+                        <th>状态</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="r in activeRoutes" :key="r.name">
+                        <tr>
+                            <td>
+                                <span :class="'pill ' + ((r.mode || 'holiday') === 'holiday' ? 'pill-bad'
+                                                        : (r.mode === 'oneshot' ? 'pill-warn' : 'pill-dim'))"
+                                      x-text="(r.mode || 'holiday') === 'holiday' ? '节假日'
+                                              : (r.mode === 'oneshot' ? '临时' : '通勤日')"></span>
+                            </td>
+                            <td>
+                                <span :class="'pill ' + (r.direction === 'home' ? 'pill-ok' : 'pill-info')"
+                                      x-text="r.direction === 'home' ? '回家' : '上班'"></span>
+                            </td>
+                            <td>
+                                <div><span x-text="r.from"></span> → <span x-text="r.to"></span></div>
+                                <div class="route-submeta" x-text="routePassengerSeatSummary(r)"></div>
+                            </td>
+                            <td>
+                                <div class="train-list">
+                                    <template x-for="t in r.trains" :key="t">
+                                        <span x-text="trainWithTime(r, t)"></span>
+                                    </template>
+                                </div>
+                            </td>
+                            <td>
+                                <span :class="'pill ' + (r.use_candidate ? 'pill-info' : 'pill-dim')"
+                                      x-text="r.use_candidate ? '开' : '关'" style="font-size: 11px;"></span>
+                            </td>
+                            <td>
+                                <div x-text="formatTargetDate(r.mode === 'oneshot' ? r.expires_at : r.next_target_date)"></div>
+                                <div class="route-submeta">
+                                    <span :class="routeTriggerSummary(r).highlight ? 'route-trigger-today' : ''"
+                                          x-text="routeTriggerSummary(r).text"></span>
+                                    <template x-if="routeExpirySummary(r)">
+                                        <span>
+                                            · <span :class="routeExpirySummary(r).warn ? 'route-expiry-warn' : ''"
+                                                    x-text="routeExpirySummary(r).text"></span>
+                                        </span>
+                                    </template>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="toggle" :class="r.enabled !== false ? 'on' : ''"
+                                     @click="toggleEnabled(r.name, r.enabled === false)">
+                                    <span class="on-label">启</span>
+                                    <span class="off-label">停</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="actions">
+                                    <button class="btn-secondary"
+                                            :disabled="!!dryRunningRoutes[r.name]"
+                                            @click="runNow(r.name, true)"
+                                            x-text="dryRunningRoutes[r.name] ? '试跑中…' : '试跑'"></button>
+                                    <button class="btn-secondary" @click="openForm(r)">编辑</button>
+                                    <button class="btn-danger" @click="del(r.name)">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        <div class="route-cards-mobile" x-show="activeRoutes.length > 0" aria-labelledby="route-list-title">
+            <template x-for="r in activeRoutes" :key="'card-' + r.name">
+                <div class="route-card">
+                    <div class="route-card-head">
+                        <div class="route-card-title">
+                            <span :class="'pill ' + ((r.mode || 'holiday') === 'holiday' ? 'pill-bad'
+                                                    : (r.mode === 'oneshot' ? 'pill-warn' : 'pill-dim'))"
+                                  x-text="(r.mode || 'holiday') === 'holiday' ? '节假日'
+                                          : (r.mode === 'oneshot' ? '临时' : '通勤日')"></span>
+                            <span :class="'pill ' + (r.direction === 'home' ? 'pill-ok' : 'pill-info')"
+                                  x-text="r.direction === 'home' ? '回家' : '上班'"></span>
+                            <span class="route-card-od"><span x-text="r.from"></span> → <span x-text="r.to"></span></span>
+                        </div>
+                        <div class="toggle" :class="r.enabled !== false ? 'on' : ''"
+                             @click="toggleEnabled(r.name, r.enabled === false)">
+                            <span class="on-label">启</span>
+                            <span class="off-label">停</span>
+                        </div>
+                    </div>
+                    <div class="route-card-trains" x-show="r.trains && r.trains.length > 0">
+                        <div class="train-list">
+                            <template x-for="t in r.trains" :key="'mc-' + r.name + '-' + t">
+                                <span x-text="trainWithTime(r, t)"></span>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="route-card-meta">
+                        <div>
+                            <span x-text="routePassengerSeatSummary(r)"></span>
+                            · <span x-text="r.use_candidate ? '候补开' : '候补关'"></span>
+                        </div>
+                        <div>
+                            下次 <span x-text="formatTargetDate(r.mode === 'oneshot' ? r.expires_at : r.next_target_date)"></span>
+                            · <span :class="routeTriggerSummary(r).highlight ? 'route-trigger-today' : ''"
+                                    x-text="routeTriggerSummary(r).text"></span>
+                            <template x-if="routeExpirySummary(r)">
+                                <span class="route-expiry-chip">
+                                    · <span :class="routeExpirySummary(r).warn ? 'route-expiry-warn' : ''"
+                                            x-text="routeExpirySummary(r).text"></span>
+                                </span>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="route-card-actions">
+                        <button type="button" class="btn-secondary"
+                                :disabled="!!dryRunningRoutes[r.name]"
+                                @click="runNow(r.name, true)"
+                                x-text="dryRunningRoutes[r.name] ? '试跑中…' : '试跑'"></button>
+                        <button type="button" class="btn-secondary" @click="openForm(r)">编辑</button>
+                        <button type="button" class="route-card-delete-btn" @click="del(r.name)">删除</button>
+                    </div>
+                </div>
+            </template>
+        </div>
+        <div class="empty" x-show="routes.length === 0">暂无任务。点击右上角"+ 新增任务"开始配置。</div>
+        <div class="empty" x-show="routes.length > 0 && activeRoutes.length === 0">当前没有生效中的任务。</div>
+
+        <div class="ended-routes-wrap" x-show="endedTemporaryRoutes.length > 0" x-cloak>
+            <div class="ended-routes-bar">
+                <button type="button" class="ended-routes-toggle"
+                        @click="endedRoutesExpanded = !endedRoutesExpanded">
+                    <span x-text="(endedRoutesExpanded ? '▾ ' : '▸ ') + '已结束的临时任务（' + endedTemporaryRoutes.length + ' 条）'"></span>
+                </button>
+                <button type="button" class="btn-ghost btn-mini btn-mini-danger"
+                        :disabled="cleaningEndedRoutes"
+                        @click="clearEndedTemporaryRoutes()"
+                        x-text="cleaningEndedRoutes ? '清理中…' : '一键清理已结束'"></button>
+            </div>
+            <div class="route-table-scroll" x-show="endedRoutesExpanded" style="margin-top: 8px;">
+                <table>
+                    <tbody>
+                        <template x-for="r in endedTemporaryRoutes" :key="'ended-' + r.name">
+                            <tr>
+                                <td><span class="pill pill-dim">已结束</span></td>
+                                <td>
+                                    <span :class="'pill ' + (r.direction === 'home' ? 'pill-ok' : 'pill-info')"
+                                          x-text="r.direction === 'home' ? '回家' : '上班'"></span>
+                                </td>
+                                <td>
+                                    <div><span x-text="r.from"></span> → <span x-text="r.to"></span></div>
+                                    <div class="route-submeta" x-text="routePassengerSeatSummary(r)"></div>
+                                </td>
+                                <td>
+                                    <div class="train-list">
+                                        <template x-for="t in r.trains" :key="t">
+                                            <span x-text="trainWithTime(r, t)"></span>
+                                        </template>
+                                    </div>
+                                </td>
+                                <td class="dim" x-text="formatTargetDate(r.expires_at)"></td>
+                                <td>
+                                    <div class="actions">
+                                        <button class="btn-secondary" @click="openForm(r)">编辑</button>
+                                        <button class="btn-danger" @click="del(r.name)">删除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+            <div class="route-cards-mobile" x-show="endedRoutesExpanded" style="margin-top: 8px;">
+                <template x-for="r in endedTemporaryRoutes" :key="'ended-card-' + r.name">
+                    <div class="route-card route-card-ended">
+                        <div class="route-card-head">
+                            <div class="route-card-title">
+                                <span class="pill pill-dim">已结束</span>
+                                <span :class="'pill ' + (r.direction === 'home' ? 'pill-ok' : 'pill-info')"
+                                      x-text="r.direction === 'home' ? '回家' : '上班'"></span>
+                                <span class="route-card-od"><span x-text="r.from"></span> → <span x-text="r.to"></span></span>
+                            </div>
+                        </div>
+                        <div class="route-card-trains" x-show="r.trains && r.trains.length > 0">
+                            <div class="train-list">
+                                <template x-for="t in r.trains" :key="'emc-' + r.name + '-' + t">
+                                    <span x-text="trainWithTime(r, t)"></span>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="route-card-meta">
+                            <div x-text="routePassengerSeatSummary(r)"></div>
+                            <div>目标乘车日：<span x-text="formatTargetDate(r.expires_at)"></span></div>
+                        </div>
+                        <div class="route-card-actions two-col">
+                            <button type="button" class="btn-secondary" @click="openForm(r)">编辑</button>
+                            <button type="button" class="route-card-delete-btn" @click="del(r.name)">删除</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <!-- 智能日历预览 -->
+    <div class="card">
+        <div class="card-actions cal-head-bar" style="margin-bottom: 12px;">
+            <h2 class="cal-title">行程日历</h2>
+            <button class="btn-secondary cal-refresh-btn"
+                    x-show="login.logged_in"
+                    x-cloak
+                    :disabled="ordersLoading"
+                    @click="loadOrders(true)"
+                    :title="orders.night_paused ? '当前为 12306 夜间维护时段，手动刷新可能遇维护拦截' : '向 12306 重新查询最新订单'"
+                    x-text="ordersLoading ? '刷新中…' : '刷新订单'"></button>
+            <div class="cal-nav">
+                <button class="btn-secondary cal-nav-prev" @click="prevMonth()" title="上一月">‹<span class="mobile-only-inline"> 上月</span></button>
+                <button class="btn-secondary cal-nav-today" @click="gotoToday()">今天</button>
+                <button class="btn-secondary cal-nav-next" @click="nextMonth()" title="下一月">›</button>
+                <span class="month-label cal-nav-month" x-text="calendar.year + '年' + calendar.month + '月'"></span>
+            </div>
+        </div>
+        <div class="cal-fallback-banner" x-show="orders.warning" x-cloak role="status" x-text="orders.warning"></div>
+        <div class="cal-fallback-banner" x-show="calendarHasFallback" x-cloak>
+            部分日期的放假和补班安排尚未收录，这些日期的回家和上班标记暂按普通周历显示。
+            程序每年 11 月 30 日更新来年日历。
+        </div>
+        <div class="calendar">
+            <div class="cal-header">
+                <div><span class="desktop-only-inline">周</span>一</div>
+                <div><span class="desktop-only-inline">周</span>二</div>
+                <div><span class="desktop-only-inline">周</span>三</div>
+                <div><span class="desktop-only-inline">周</span>四</div>
+                <div><span class="desktop-only-inline">周</span>五</div>
+                <div class="cal-weekend"><span class="desktop-only-inline">周</span>六</div>
+                <div class="cal-weekend"><span class="desktop-only-inline">周</span>日</div>
+            </div>
+            <div class="cal-body">
+                <template x-for="cell in calendarCells" :key="cell.iso">
+                    <div :class="calCellClass(cell)" @click="openDayDetail(cell.iso)" style="cursor: pointer;">
+                        <div class="cal-row-top">
+                            <span class="cal-holiday-name cal-holiday-desktop" x-show="cell.holidayName"
+                                  x-text="cell.isLieu ? '调休·' + cell.holidayName : cell.holidayName"></span>
+                            <span class="cal-holiday-mobile" x-show="cell.holidayName"
+                                  x-text="cell.isLieu ? '调休' : cell.holidayName"></span>
+                            <span class="cal-day" :title="cell.iso"
+                                  x-text="cell.day"></span>
+                        </div>
+                        <div class="cal-marks cal-marks-desktop">
+                            <template x-for="m in cell.marks" :key="m.text">
+                                <span class="cal-mark" :class="m.cls" x-text="m.text"></span>
+                            </template>
+                        </div>
+                        <div class="cal-marks cal-marks-mobile" x-show="cell.marks.length > 0">
+                            <template x-for="m in mobileCellMarks(cell)" :key="m.text + m.cls">
+                                <span class="cal-mark" :class="m.cls" x-text="m.text"></span>
+                            </template>
+                        </div>
+                        <div class="cal-status-row" x-show="cell.status">
+                            <span class="cal-status" :class="cell.status?.cls"
+                                  :title="cell.status?.tooltip"
+                                  @click.stop="openDayDetail(cell.iso)">
+                                <span class="cal-status-desktop">
+                                    <span x-text="cell.status?.label"></span>
+                                    <span class="cal-status-count" x-show="cell.status?.countText || cell.status?.count > 1"
+                                          x-text="cell.status?.countText || '×' + (cell.status?.count ?? 0)"></span>
+                                </span>
+                                <span class="cal-status-mobile"
+                                      x-text="mobileStatusLabel(cell.status) + mobileStatusCount(cell.status)"></span>
+                            </span>
+                            <span class="cal-status" :class="cell.status?.extra?.cls"
+                                  x-show="cell.status?.extra"
+                                  :title="cell.status?.extra?.tooltip"
+                                  @click.stop="openDayDetail(cell.iso)">
+                                <span class="cal-status-desktop">
+                                    <span x-text="cell.status?.extra?.label"></span>
+                                    <span class="cal-status-count" x-show="cell.status?.extra && cell.status.extra.count > 1"
+                                          x-text="'×' + (cell.status?.extra?.count ?? 0)"></span>
+                                </span>
+                                <span class="cal-status-mobile"
+                                      x-text="mobileStatusLabel(cell.status?.extra) + mobileStatusCount(cell.status?.extra)"></span>
+                            </span>
+                        </div>
+                        <div class="cal-actions" x-show="!cell.isPast" @click.stop>
+                            <button class="cal-btn cal-btn-home"
+                                    :class="cell.effectiveHome ? 'on' : ''"
+                                    @click="openCalModal(cell, 'home')"
+                                    :title="cell.homeRouteCount === 0 ? '尚未配置回家任务' : (cell.effectiveHome ? '查看 / 取消该日回家任务' : '查看 / 强制添加该日回家任务')">
+                                <span x-text="(cell.effectiveHome ? '−' : '+') + '回家'"></span>
+                            </button>
+                            <button class="cal-btn cal-btn-work"
+                                    :class="cell.effectiveWork ? 'on' : ''"
+                                    @click="openCalModal(cell, 'work')"
+                                    :title="cell.workRouteCount === 0 ? '尚未配置上班任务' : (cell.effectiveWork ? '查看 / 取消该日上班任务' : '查看 / 强制添加该日上班任务')">
+                                <span x-text="(cell.effectiveWork ? '−' : '+') + '上班'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+        <div class="cal-mobile-legend">
+            <span><span class="cal-legend-dot cal-mark-out">回</span>回家计划</span>
+            <span><span class="cal-legend-dot cal-mark-ret">班</span>上班计划</span>
+            <span>· 点任意日期查看详情或改计划</span>
+        </div>
+    </div>
+
+    <!-- 通知配置 modal -->
+    <div class="modal-mask" x-show="showNotifyConfig" x-cloak @click.self="!notifySaving && (showNotifyConfig = false)">
+        <div class="modal notify-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3>通知配置</h3>
+                    <p class="notify-sub" x-show="notifyForm.persisted">
+                        已保存到本地通知设置文件，重启容器后保留。
+                    </p>
+                    <p class="notify-sub warn" x-show="!notifyForm.persisted">
+                        尚未保存，当前显示 <code>.env</code> 的值；保存后写入本地通知设置。
+                    </p>
+                </div>
+                <button type="button" class="modal-close-x" :disabled="notifySaving" @click="showNotifyConfig = false" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="notify-section">
+                    <div class="notify-section-head">
+                        <span class="notify-section-title">Server 酱</span>
+                        <span class="pill pill-ok" x-show="notifyKeyMode === 'kept'">✓ 已配置</span>
+                        <span class="pill pill-warn" x-show="notifyKeyMode === 'clearing'">⚠ 将清空</span>
+                    </div>
+
+                    <label class="notify-field-label">SendKey</label>
+                    <div class="notify-key-row">
+                        <span class="notify-key-mask" x-show="notifyKeyMode === 'kept'">••••••••••••••••</span>
+                        <span class="notify-key-mask clearing" x-show="notifyKeyMode === 'clearing'">••••••••••••••••</span>
+                        <input type="text" x-show="notifyKeyMode === 'editing' || notifyKeyMode === 'empty'"
+                               x-model="notifyForm.serverchan_key"
+                               :placeholder="notifyKeyMode === 'editing' ? '输入新 key 替换' : 'sct_xxxx...'"
+                               x-ref="notifyKeyInput">
+                        <button class="btn-ghost btn-mini" type="button"
+                                x-show="notifyKeyMode === 'kept'"
+                                @click="startEditNotifyKey()">更换</button>
+                        <button class="btn-ghost btn-mini btn-mini-danger" type="button"
+                                x-show="notifyKeyMode === 'kept'"
+                                @click="notifyKeyMode = 'clearing'">清空</button>
+                        <button class="btn-ghost btn-mini" type="button"
+                                x-show="notifyKeyMode === 'editing'"
+                                @click="cancelEditNotifyKey()">取消更换</button>
+                        <button class="btn-ghost btn-mini" type="button"
+                                x-show="notifyKeyMode === 'clearing'"
+                                @click="notifyKeyMode = 'kept'">取消</button>
+                    </div>
+                    <div class="hint" style="margin-top: 6px;">sct.ftqq.com 的 SendKey</div>
+                </div>
+
+                <div class="notify-section">
+                    <div class="notify-section-head">
+                        <span class="notify-section-title">事件订阅</span>
+                    </div>
+                    <div class="seat-checks">
+                        <template x-for="ev in visibleNotifyEvents" :key="ev.key">
+                            <label class="seat-check">
+                                <input type="checkbox" :checked="notifyForm.events.includes(ev.key)" @change="toggleNotifyEvent(ev.key)">
+                                <span x-text="ev.label"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="hint" style="margin-top: 8px;">未勾选的事件不会推送</div>
+                </div>
+            </div>
+            <div class="modal-foot notify-actions">
+                <button class="btn-secondary" :disabled="notifySaving" @click="showNotifyConfig = false">取消</button>
+                <button class="btn-secondary" @click="testNotify()"
+                        :disabled="notifyTesting"
+                        title="用当前已保存的配置发送测试。改了字段需要先点保存">
+                    <span x-text="notifyTesting ? '测试中…' : '测试'"></span>
+                </button>
+                <button class="btn-primary" @click="saveNotifyConfig()" :disabled="notifySaving">
+                    <span x-text="notifySaving ? '保存中…' : '保存'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 路线表单 modal -->
+    <div class="modal-mask" x-show="showForm" x-cloak>
+        <div class="modal form-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3 x-text="form.editing ? '编辑任务' : '新增任务'"></h3>
+                </div>
+                <button type="button" class="modal-close-x" :disabled="formSaving" @click="showForm = false" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+            <div class="form-grid">
+                <label>模式 *</label>
+                <div>
+                    <div class="mode-radio mode-radio-3">
+                        <button :class="form.mode === 'holiday' ? 'on' : ''" @click="setMode('holiday')" type="button">节假日</button>
+                        <button :class="form.mode === 'daily' ? 'on' : ''" @click="setMode('daily')" type="button">通勤日</button>
+                        <button :class="form.mode === 'oneshot' ? 'on' : ''" @click="setMode('oneshot')" type="button">临时</button>
+                    </div>
+                    <p class="dim" style="font-size: 12px; margin-top: 6px;">
+                        <template x-if="form.mode === 'holiday'"><span>节假日前回家、节假日后返京。仅在回家 / 上班日触发。</span></template>
+                        <template x-if="form.mode === 'daily'"><span>每个工作日通勤。早上津→京、晚上京→津，请分两条任务配置。</span></template>
+                        <template x-if="form.mode === 'oneshot'"><span>只为指定乘车日期抢票，起售当天结束后自动停用。</span></template>
+                    </p>
+                </div>
+
+                <label x-show="form.mode === 'oneshot'">乘车日期 *</label>
+                <div x-show="form.mode === 'oneshot'">
+                    <input type="date" x-model="form.target_date" :min="minTemporaryDate" @change="onTargetDateChange()">
+                    <div class="hint">系统会在乘车前 <span x-text="presaleAdvanceDays"></span> 天的起售时间自动抢票；若已错过该时间，请选更晚的日期。</div>
+                    <div class="hint" x-show="isTemporaryEnded({mode: form.mode, expires_at: form.target_date})">
+                        这一天的抢票时间已结束；要再次使用，请选新的乘车日期。
+                    </div>
+                    <div class="hint" x-show="form.target_date && !form.enabled && !isTemporaryEnded({mode: form.mode, expires_at: form.target_date})">
+                        任务目前停用；想在新日期自动抢票，请打开下方“启用”。
+                    </div>
+                </div>
+
+                <label>方向 *</label>
+                <div>
+                    <div class="mode-radio mode-radio-2">
+                        <button :class="form.direction === 'home' ? 'on' : ''" @click="setDirection('home')" type="button">回家（京 → 津）</button>
+                        <button :class="form.direction === 'work' ? 'on' : ''" @click="setDirection('work')" type="button">上班（津 → 京）</button>
+                    </div>
+                </div>
+
+                <div class="fg-od-pair">
+                    <div class="fg-od-item">
+                        <label>出发地 *</label>
+                        <div>
+                            <select x-model="form.from" @change="form.start_at = ''; onODChange()">
+                                <option value="">--</option>
+                                <template x-for="s in fromOptions"><option :value="s" :selected="s === form.from" x-text="s"></option></template>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="fg-od-item">
+                        <label>目的地 *</label>
+                        <div>
+                            <select x-model="form.to" @change="onODChange()">
+                                <option value="">--</option>
+                                <template x-for="s in toOptions"><option :value="s" :selected="s === form.to" x-text="s"></option></template>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <label x-show="form.from && !saleTimes[form.from]">起售时间 *</label>
+                <div x-show="form.from && !saleTimes[form.from]">
+                    <input type="time" x-model="form.start_at">
+                    <div class="hint">该站时间尚未收录，请先在 12306 查询后填写。</div>
+                </div>
+
+                <label>候选车次 *</label>
+                <div>
+                    <div class="contact-list" style="margin-bottom: 6px;">
+                        <!-- 已选车次始终显示 -->
+                        <template x-for="no in form.trains" :key="'sel-train-'+no">
+                            <label class="contact-row">
+                                <input type="checkbox" checked @change="toggleTrain(no)">
+                                <span style="font-family: monospace;" x-text="no"></span>
+                                <span class="dim" style="font-size: 11px;" x-show="trainScheduleHint(no)" x-text="trainScheduleHint(no)"></span>
+                            </label>
+                        </template>
+                        <!-- 展开按钮 -->
+                        <button class="btn-secondary" @click="trainsExpanded = !trainsExpanded" type="button" style="font-size: 12px; padding: 4px 10px;">
+                            <span x-text="trainsExpanded ? '收起 ▴' : (form.trains.length === 0 ? '选择车次 ▾' : '更多 ▾')"></span>
+                        </button>
+                    </div>
+                    <div class="train-query-tools" x-show="trainsExpanded">
+                        <label>查询日期
+                            <input type="date" x-model="trainQueryDate"
+                                   :min="minQueryDate" :max="maxQueryDate"
+                                   @change="changeTrainQueryDate($event.target.value)">
+                        </label>
+                        <button class="btn-ghost" @click="loadAvailableTrains()" type="button" :disabled="trainsLoading">
+                            <span x-text="trainsLoading ? '加载中…' : '从 12306 加载车次'"></span>
+                        </button>
+                        <span class="hint" x-show="trainsLoadHint" x-text="trainsLoadHint"></span>
+                    </div>
+                    <!-- 展开后显示完整时刻表（已选行带高亮，方便看出时间位置） -->
+                    <div class="train-checklist" x-show="trainsExpanded && availableTrains.length > 0">
+                        <template x-for="t in availableTrains" :key="t.train_no + t.from_station + t.to_station">
+                            <label class="train-row" :class="form.trains.includes(t.train_no) ? 'on' : ''">
+                                <input type="checkbox" :checked="form.trains.includes(t.train_no)" @change="toggleTrain(t.train_no)">
+                                <span class="no" x-text="t.train_no"></span>
+                                <span class="time">
+                                    <span x-text="t.from_station"></span> <span x-text="t.from_time"></span>
+                                    →
+                                    <span x-text="t.to_station"></span> <span x-text="t.to_time"></span>
+                                    <span style="color:#999" x-text="' ' + t.duration"></span>
+                                </span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="hint" x-show="trainsExpanded && availableTrains.length === 0 && !trainsLoading && !trainsLoadHint">
+                        ↑ 点"从 12306 加载车次"获取最新班次
+                    </div>
+                    <div class="hint">勾选顺序就是抢票优先级</div>
+                </div>
+
+                <label>席别 *</label>
+                <div>
+                    <div class="seat-checks">
+                        <template x-for="s in ['二等座','一等座','无座']" :key="s">
+                            <label class="seat-check">
+                                <input type="checkbox" :checked="form.seats.includes(s)" @change="toggleSeat(s)">
+                                <template x-if="form.seats.includes(s)">
+                                    <span class="order" x-text="form.seats.indexOf(s) + 1"></span>
+                                </template>
+                                <span x-text="s"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="hint">勾选顺序就是优先级（数字标记）</div>
+                </div>
+
+                <label>预选座位</label>
+                <div>
+                    <template x-if="seatMapLayout">
+                        <div>
+                            <div class="seat-map">
+                                <template x-for="(cell, i) in seatMapLayout" :key="i">
+                                    <span :class="seatCellClass(cell)"
+                                          @click="cell !== 'aisle' && toggleChooseSeat(cell)"
+                                          x-text="cell === 'aisle' ? '走道' : cell"></span>
+                                </template>
+                            </div>
+                            <div class="seat-meta">
+                                布局基于主席别「<span x-text="form.seats[0]"></span>」 ·
+                                A / F 靠窗，每人选一个或不指定。已选：<strong x-text="form.choose_seats || '不指定'"></strong>
+                                <a @click.prevent="form.choose_seats = ''" x-show="form.choose_seats">（清空）</a>
+                            </div>
+                        </div>
+                    </template>
+                    <template x-if="!seatMapLayout">
+                        <div class="hint" x-text="form.seats.length === 0 ? '先选席别' : '当前主席别（无座）不支持预选座位'"></div>
+                    </template>
+                </div>
+
+                <label>乘车人 *</label>
+                <div>
+                    <div class="contact-list" style="margin-bottom: 6px;">
+                        <!-- 已选乘车人始终显示 -->
+                        <template x-for="name in form.passengers" :key="'sel-'+name">
+                            <label class="contact-row">
+                                <input type="checkbox" checked @change="togglePassenger(name)">
+                                <span x-text="name"></span>
+                            </label>
+                        </template>
+                        <!-- 展开按钮 -->
+                        <button class="btn-secondary" @click="passengersExpanded = !passengersExpanded" type="button" style="font-size: 12px; padding: 4px 10px;">
+                            <span x-text="passengersExpanded ? '收起 ▴' : (form.passengers.length === 0 ? '选择乘车人 ▾' : '更多 ▾')"></span>
+                        </button>
+                        <button class="btn-ghost" @click="loadContacts(true)" type="button" x-show="passengersExpanded" style="font-size: 12px;">
+                            <span x-text="contactsLoading ? '加载中…' : '重新加载'"></span>
+                        </button>
+                    </div>
+                    <!-- 展开后显示未勾选的联系人 -->
+                    <div class="contact-list" x-show="passengersExpanded">
+                        <template x-for="c in contacts.filter(c => !form.passengers.includes(c.name))" :key="'all-'+c.name">
+                            <label class="contact-row">
+                                <input type="checkbox" @change="togglePassenger(c.name)">
+                                <span x-text="c.name"></span>
+                                <span class="dim" style="font-size: 11px;" x-text="'· ' + c.type + ' · 尾号 ' + c.id_tail"></span>
+                            </label>
+                        </template>
+                        <span class="hint" style="margin: 0;" x-show="contacts.length === 0 && login.logged_in">还没有联系人，点"重新加载"</span>
+                        <span class="hint" style="margin: 0;" x-show="!login.logged_in">未登录，先扫码登录</span>
+                    </div>
+                    <div class="hint">最多 5 人/笔订单。新建任务默认勾选上次使用的乘车人</div>
+                </div>
+
+                <label>抢失败时挂候补</label>
+                <div>
+                    <div class="toggle" :class="form.use_candidate ? 'on' : ''" @click="form.use_candidate = !form.use_candidate">
+                        <span class="on-label">开</span>
+                        <span class="off-label">关</span>
+                    </div>
+                    <div class="hint">未抢到票时会尝试提交同车次的 12306 候补订单；请到 12306 核实是否提交成功。</div>
+                </div>
+
+                <label x-show="form.mode !== 'oneshot'">任务时长</label>
+                <div x-show="form.mode !== 'oneshot'">
+                    <div class="mode-radio mode-radio-2x2">
+                        <button :class="form.durationPreset === '1m' ? 'on' : ''" @click="setDuration('1m')" type="button">1 个月</button>
+                        <button :class="form.durationPreset === '3m' ? 'on' : ''" @click="setDuration('3m')" type="button">3 个月</button>
+                        <button :class="form.durationPreset === '6m' ? 'on' : ''" @click="setDuration('6m')" type="button">6 个月</button>
+                        <button :class="form.durationPreset === 'year_end' ? 'on' : ''" @click="setDuration('year_end')" type="button">截止到年底</button>
+                    </div>
+                    <div class="hint" x-show="form.expires_at">截止日期：<strong x-text="form.expires_at"></strong>（过期后自动停止抢票）</div>
+                    <div class="hint" x-show="!form.expires_at">未设置截止日期（旧任务）—— 建议改选上面的预设</div>
+                    <div class="hint" style="color: #b06000;" x-show="holidayMaxDate">
+                        当前可选的截止日期最晚是 <strong x-text="holidayMaxDate"></strong>。每年 11 月 30 日自动更新来年日历，更新后可选择新的截止日期。
+                    </div>
+                </div>
+
+                <label x-show="!isTemporaryEnded({mode: form.mode, expires_at: form.target_date})">启用</label>
+                <div x-show="!isTemporaryEnded({mode: form.mode, expires_at: form.target_date})">
+                    <div class="toggle" :class="form.enabled ? 'on' : ''" @click="form.enabled = !form.enabled">
+                        <span class="on-label">启</span>
+                        <span class="off-label">停</span>
+                    </div>
+                </div>
+            </div>
+            </div>
+            <div class="modal-foot">
+                <button class="btn-secondary" :disabled="formSaving" @click="showForm = false">取消</button>
+                <button class="btn-primary" :disabled="formSaving" @click="saveForm()"
+                        x-text="formSaving ? '保存中…' : '保存'"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 当日详情 modal：车票 + 抢票尝试 -->
+    <div class="modal-mask" x-show="showDayDetail" x-cloak @click.self="showDayDetail = false">
+        <div class="modal day-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3>
+                        <span x-text="dayDetail.dateLabel"></span>
+                        <span class="cal-status" style="margin-left: 6px; cursor: default;"
+                              :class="dayDetail.statusCls" x-show="dayDetail.statusLabel"
+                              x-text="dayDetail.statusLabel"></span>
+                    </h3>
+                    <div class="day-sub">
+                        <span x-show="dayDetail.holidayName" x-text="dayDetail.holidayName + ' · '"></span>
+                        <span x-text="dayDetail.kindLabel || '当前无抢票计划'"></span>
+                    </div>
+                </div>
+                <button type="button" class="modal-close-x" @click="showDayDetail = false" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+            <div class="day-quick-plan" x-show="!dayDetail.isPast">
+                <div class="day-quick-plan-title">调整当日抢票计划（加抢、跳过或新建当日临时任务）</div>
+                <div class="day-quick-plan-btns">
+                    <button type="button" class="day-quick-btn home"
+                            :class="dayDetail.effectiveHome ? 'on' : ''"
+                            @click="openCalModalFromDayDetail('home')"
+                            x-text="dayDetail.effectiveHome ? '− 回家（已排）' : '+ 回家计划'"></button>
+                    <button type="button" class="day-quick-btn work"
+                            :class="dayDetail.effectiveWork ? 'on' : ''"
+                            @click="openCalModalFromDayDetail('work')"
+                            x-text="dayDetail.effectiveWork ? '− 上班（已排）' : '+ 上班计划'"></button>
+                </div>
+            </div>
+
+            <template x-for="check in dayDetail.tripChecks" :key="check.route_name">
+                <div class="grab-card" :class="check.state === 'skip' ? 'grab-skipped' : 'grab-error'">
+                    <div class="grab-head">
+                        <strong x-text="check.state === 'skip' ? '当天计划已跳过' : '抢票已暂停，需核实'"></strong>
+                        <span class="grab-route" x-text="check.route_name"></span>
+                    </div>
+                    <div x-text="check.reason"></div>
+                    <div class="dim" x-text="'核对时间：' + (check.checked_at || '').replace('T', ' ')"></div>
+                    <div class="dim">其他日期的安排保留。已提交到12306的订单或候补请单独核实处理。</div>
+                </div>
+            </template>
+
+            <div class="day-section-title">
+                当日车票与候补订单
+                <span class="pill pill-dim" x-show="dayDetail.tickets.length > 0"
+                      x-text="dayDetail.tickets.length + ' 条'"></span>
+            </div>
+            <template x-if="dayDetail.tickets.length === 0">
+                <div class="day-empty">
+                    <template x-if="!login.logged_in"><span>未登录，无法查询订单</span></template>
+                    <template x-if="login.logged_in"><span x-text="!orders.fetched_at || ordersCheckError || dayDetail.statusLabel === '订单待核实' ? '订单状态尚未核实，请查看下方查询说明。' : '本次查询未查到当日有效车票。'"></span></template>
+                </div>
+            </template>
+            <template x-for="t in dayDetail.tickets" :key="(t.order_no || '') + '-' + (t.train_code || '') + '-' + (t.passenger_name || '')">
+                <div class="ticket-card" :class="t.cardCls">
+                    <div class="tc-head">
+                        <span class="tc-train" x-text="t.train_code || '?'"></span>
+                        <span class="tc-time">
+                            <span x-show="t.departure_time" x-text="t.departure_time"></span>
+                            <span x-show="t.from_station">　<span x-text="t.from_station"></span></span>
+                            <span x-show="t.from_station && t.to_station"> → </span>
+                            <span x-show="t.to_station" x-text="t.to_station"></span>
+                        </span>
+                        <span class="tc-status-tag" :class="t.statusTagCls" x-text="t.status || (t.is_pending ? '待处理' : '—')"></span>
+                    </div>
+                    <div class="tc-row" x-show="t.paymentHint" x-text="t.paymentHint"></div>
+                    <div class="tc-row" x-show="t.seat_name || t.seat_label">
+                        <span class="tc-label">座位</span>
+                        <span class="tc-value">
+                            <span x-show="t.seat_name" x-text="t.seat_name"></span>
+                            <span x-show="t.seat_label" x-text="' ' + t.seat_label"></span>
+                        </span>
+                    </div>
+                    <div class="tc-row" x-show="t.passenger_name">
+                        <span class="tc-label">乘车人</span>
+                        <span class="tc-value" x-text="t.passenger_name"></span>
+                    </div>
+                    <div class="tc-row" x-show="t.price">
+                        <span class="tc-label">票价</span>
+                        <span class="tc-value" x-text="t.price"></span>
+                    </div>
+                    <div class="tc-row" x-show="t.order_no">
+                        <span class="tc-label">订单号</span>
+                        <span class="tc-value" style="font-family: monospace; font-size: 11px;" x-text="t.order_no"></span>
+                    </div>
+                </div>
+            </template>
+
+            <template x-if="(dayDetail.obsoleteTickets || []).length > 0">
+                <div class="day-section-title" style="margin-top: 10px;">
+                    历史记录 <span class="dim" style="font-weight: normal; font-size: 12px;">（已改签 / 已退票 / 已处理候补）</span>
+                    <span class="pill pill-dim" x-text="dayDetail.obsoleteTickets.length + ' 条'"></span>
+                </div>
+            </template>
+            <template x-for="t in (dayDetail.obsoleteTickets || [])" :key="'obs-' + (t.order_no || '') + '-' + (t.train_code || '') + '-' + (t.passenger_name || '')">
+                <div class="ticket-card" :class="t.cardCls">
+                    <div class="tc-head">
+                        <span class="tc-train" x-text="t.train_code || '?'"></span>
+                        <span class="tc-time">
+                            <span x-show="t.departure_time" x-text="t.departure_time"></span>
+                            <span x-show="t.from_station">　<span x-text="t.from_station"></span></span>
+                            <span x-show="t.from_station && t.to_station"> → </span>
+                            <span x-show="t.to_station" x-text="t.to_station"></span>
+                        </span>
+                        <span class="tc-status-tag" :class="t.statusTagCls" x-text="t.status || '—'"></span>
+                    </div>
+                    <div class="tc-row" x-show="t.seat_name || t.seat_label">
+                        <span class="tc-label">座位</span>
+                        <span class="tc-value">
+                            <span x-show="t.seat_name" x-text="t.seat_name"></span>
+                            <span x-show="t.seat_label" x-text="' ' + t.seat_label"></span>
+                        </span>
+                    </div>
+                    <div class="tc-row" x-show="t.passenger_name">
+                        <span class="tc-label">乘车人</span>
+                        <span class="tc-value" x-text="t.passenger_name"></span>
+                    </div>
+                    <div class="tc-row" x-show="t.price">
+                        <span class="tc-label">票价</span>
+                        <span class="tc-value" x-text="t.price"></span>
+                    </div>
+                    <div class="tc-row" x-show="t.order_no">
+                        <span class="tc-label">订单号</span>
+                        <span class="tc-value" style="font-family: monospace; font-size: 11px;" x-text="t.order_no"></span>
+                    </div>
+                </div>
+            </template>
+
+            <div class="day-section-title">
+                抢票尝试记录
+                <span class="pill pill-dim" x-show="dayDetail.grabs.length > 0"
+                      x-text="dayDetail.grabs.length + ' 次'"></span>
+            </div>
+            <template x-if="dayDetail.grabs.length === 0">
+                <div class="day-empty">
+                    暂无该日的抢票记录（任务还未触发，或被节假日规则跳过）
+                </div>
+            </template>
+            <template x-for="g in dayDetail.grabs" :key="g.id">
+                <div class="grab-card" :class="g.cardCls">
+                    <div class="grab-head">
+                        <span class="cal-status" :class="g.statusCls" style="cursor: default;" x-text="g.statusLabel"></span>
+                        <span class="grab-route" x-text="g.route_name"></span>
+                        <span class="grab-time" x-text="g.startedShort"></span>
+                        <span class="pill pill-dim" x-show="g.dry_run" style="font-size: 10px;">试跑</span>
+                    </div>
+                    <div class="grab-meta">
+                        <div x-show="g.from || g.to">
+                            <span class="mono" x-text="g.from"></span> → <span class="mono" x-text="g.to"></span>
+                            <span x-show="g.train_no"> · 命中 <span class="mono" x-text="g.train_no"></span></span>
+                            <span x-show="g.departure_time"> <span x-text="g.departure_time"></span><span x-show="g.arrive_time" x-text="'-' + g.arrive_time"></span></span>
+                        </div>
+                        <div x-show="g.seat_label">
+                            席别：<span class="mono" x-text="g.seat_label"></span>
+                        </div>
+                        <div x-show="g.order_id">
+                            订单号：<span class="mono" x-text="g.order_id"></span>
+                        </div>
+                        <div x-show="g.passengers && g.passengers.length > 0">
+                            乘车人：<span x-text="(g.passengers || []).join('、')"></span>
+                        </div>
+                        <div x-show="g.retry_count || g.elapsedSec">
+                            <span x-show="g.retry_count">已查询 <strong x-text="g.retry_count"></strong> 次</span>
+                            <span x-show="g.retry_count && g.elapsedSec"> · </span>
+                            <span x-show="g.elapsedSec">耗时 <strong x-text="g.elapsedSec + ' s'"></strong></span>
+                        </div>
+                        <div x-show="g.reason">
+                            备注：<span x-text="g.reason"></span>
+                        </div>
+                        <div x-show="g.verificationNote" x-text="g.verificationNote"></div>
+                        <div x-show="g.checkedAtLabel" x-text="g.checkedAtLabel"></div>
+                        <div x-show="g.log_file" class="dim" style="font-size: 10px; font-family: monospace;">
+                            日志：<span x-text="g.log_file"></span>
+                        </div>
+                        <template x-if="g.candidate">
+                            <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed #d0d4d8;">
+                                <div>
+                                    <span class="pill" :class="g.candidate.ok ? 'pill-info' : 'pill-warn'"
+                                          style="font-size: 10px;"
+                                          x-text="g.candidate.status_label"></span>
+                                    <span x-show="g.candidate.step" style="margin-left: 6px;">
+                                        步骤：<span class="mono" x-text="g.candidate.step"></span>
+                                    </span>
+                                    <span x-show="g.candidate.order_no" style="margin-left: 6px;">
+                                        候补订单号：<span class="mono" x-text="g.candidate.order_no"></span>
+                                    </span>
+                                </div>
+                                <div x-show="g.candidate.verification_hint" x-text="g.candidate.verification_hint"></div>
+                                <div x-show="g.candidate.msg" class="dim" style="font-size: 11px; margin-top: 2px;"
+                                     x-text="'返回：' + g.candidate.msg"></div>
+                                <div x-show="g.candidate.exception" class="dim" style="font-size: 11px; margin-top: 2px;"
+                                     x-text="'异常：' + g.candidate.exception"></div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="grab-tail" x-show="g.summary" x-text="g.summary"></div>
+                </div>
+            </template>
+            </div>
+
+            <div class="modal-foot">
+                <button class="btn-secondary" @click="showDayDetail = false">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日历单元格操作 modal：把"加回/加班/减回/减班"绑到具体路线 -->
+    <div class="modal-mask" x-show="calModal.open" x-cloak @click.self="!(calModal.saving || tempTask.submitting) && closeCalModal()">
+        <div class="modal day-modal cal-action-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3>
+                        <span x-text="calModal.cellLabel"></span>
+                        <span style="margin-left: 6px;"
+                              :class="'pill ' + (calModal.direction === 'home' ? 'pill-ok' : 'pill-info')"
+                              x-text="calModal.directionLabel + '任务'"></span>
+                    </h3>
+                    <div class="day-sub">
+                        <span x-show="calModal.holidayLabel" x-text="calModal.holidayLabel + ' · '"></span>
+                        <span x-text="calModal.naturalLabel"></span>
+                        <span style="margin-left: 6px; font-size: 10px;"
+                              :class="'pill ' + (calModal.intent === 'fire' ? 'pill-info' : 'pill-warn')"
+                              x-text="calModal.intent === 'fire' ? '点击意图：抢' : '点击意图：跳过'"></span>
+                    </div>
+                </div>
+                <button type="button" class="modal-close-x" :disabled="calModal.saving || tempTask.submitting" @click="closeCalModal()" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+
+            <div class="day-section-title" x-show="calModal.tempRoutes && calModal.tempRoutes.length > 0">
+                当日临时任务
+                <span class="pill pill-warn" x-text="(calModal.tempRoutes || []).length + ' 条'"></span>
+            </div>
+            <template x-for="tr in (calModal.tempRoutes || [])" :key="'cal-temp-' + tr.name">
+                <div class="cal-temp-row">
+                    <div class="cal-temp-row-body">
+                        <div class="cal-modal-row-head">
+                            <span class="pill pill-warn" style="font-size: 10px;">临时</span>
+                            <span class="cmr-route" x-text="tr.from + ' → ' + tr.to"></span>
+                            <span class="train-list">
+                                <template x-for="t in (tr.trains || [])" :key="t"><span x-text="trainWithTime(tr, t)"></span></template>
+                            </span>
+                            <span class="pill" :class="tr.enabled !== false ? 'pill-ok' : 'pill-dim'" style="font-size: 10px;"
+                                  x-text="tr.enabled !== false ? '已启用' : '已停用'"></span>
+                        </div>
+                        <div class="cal-modal-row-meta" x-text="routePassengerSeatSummary(tr)"></div>
+                    </div>
+                    <button type="button" class="btn-danger btn-mini"
+                            @click="deleteTempRouteInCalModal(tr.name)">删除</button>
+                </div>
+            </template>
+
+            <div class="day-section-title" x-show="calModal.rows.length > 0">
+                匹配任务
+                <span class="pill pill-dim" x-text="calModal.rows.length + ' 条'"></span>
+                <span class="dim" style="font-weight: 400; font-size: 12px; margin-left: auto;"
+                      x-text="calModal.intent === 'fire'
+                              ? '勾选的任务将被加入抢票'
+                              : '勾选的任务将被跳过'"></span>
+            </div>
+
+            <template x-if="calModal.rows.length === 0 && (!calModal.tempRoutes || calModal.tempRoutes.length === 0)">
+                <div class="cal-modal-empty">
+                    没有匹配的任务（暂无该方向启用的常规任务或当日临时任务）。
+                </div>
+            </template>
+
+            <template x-for="row in calModal.rows" :key="row.name">
+                <label class="cal-modal-row" :class="row.included ? 'on' : 'off'">
+                    <input type="checkbox" class="cmr-check" x-model="row.included">
+                    <div class="cal-modal-row-body">
+                        <div class="cal-modal-row-head">
+                            <span class="pill pill-dim" style="font-size: 10px;" x-text="row.modeLabel"></span>
+                            <span class="cmr-route" x-text="row.from + ' → ' + row.to"></span>
+                            <span class="train-list">
+                                <template x-for="t in row.trains"><span x-text="t"></span></template>
+                            </span>
+                            <template x-if="row.trains.length === 0"><span class="dim">（无车次）</span></template>
+                            <span :class="'pill ' + row.currentCls" style="font-size: 10px;"
+                                  x-text="row.currentLabel"></span>
+                        </div>
+                        <div class="cal-modal-row-meta">
+                            <span class="dim">乘车人：</span>
+                            <span x-text="(row.passengers || []).join('、') || '（未指定）'"></span>
+                            <span class="dim" x-show="row.seats.length > 0"
+                                  x-text="' · 席别：' + row.seats.join(' / ')"></span>
+                        </div>
+                        <div class="cal-modal-row-meta dim">
+                            <span x-text="row.naturalLabel"></span>
+                            <span class="dim" style="margin-left: 8px;" x-text="'· 任务 ' + row.name"></span>
+                        </div>
+                    </div>
+                </label>
+            </template>
+
+            <!-- 新建临时任务（mode=oneshot，仅当天 force 触发） -->
+            <div class="cal-modal-temp" x-show="calModal.iso >= minTemporaryDate">
+                <button type="button" class="cal-modal-temp-toggle"
+                        x-show="!tempTask.open"
+                        @click="openTempTaskForm()">
+                    <span style="font-family: monospace;">＋</span>
+                    新建临时任务
+                    <span class="dim" style="font-weight: 400; font-size: 12px;">
+                        为当天单独抢一趟车（自定义车次/席别），起售日后自动结束
+                    </span>
+                </button>
+                <div class="cal-modal-temp-form" x-show="tempTask.open" x-cloak>
+                    <div class="cal-modal-temp-head">
+                        <strong>新建临时任务</strong>
+                        <span class="pill pill-dim" style="font-size: 10px;" x-text="'临时 · ' + calModal.directionLabel"></span>
+                        <span class="pill pill-dim" style="font-size: 10px;"
+                              x-text="tempTask.fromStation + ' → ' + tempTask.toStation"></span>
+                        <button type="button" class="btn-ghost" style="margin-left: auto; padding: 2px 6px;"
+                                @click="closeTempTaskForm()">收起</button>
+                    </div>
+                    <div class="cal-modal-temp-row">
+                        <span class="cmtf-label">起止站</span>
+                        <div class="cmtf-od-row">
+                            <select class="cmtf-select" x-model="tempTask.fromStation" @change="tempTask.start_at = ''; onTempODChange()">
+                                <template x-for="s in (calModal.direction === 'home' ? stationsByCity.beijing : stationsByCity.tianjin)"
+                                          :key="s">
+                                    <option :value="s" x-text="s"></option>
+                                </template>
+                            </select>
+                            <span class="dim">→</span>
+                            <select class="cmtf-select" x-model="tempTask.toStation" @change="onTempODChange()">
+                                <template x-for="s in (calModal.direction === 'home' ? stationsByCity.tianjin : stationsByCity.beijing)"
+                                          :key="s">
+                                    <option :value="s" x-text="s"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="cal-modal-temp-row" x-show="tempTask.fromStation && !saleTimes[tempTask.fromStation]">
+                        <span class="cmtf-label">起售时间</span>
+                        <input class="cmtf-time" type="time" x-model="tempTask.start_at">
+                        <span class="dim" style="font-size: 12px;">请先在 12306 查询</span>
+                    </div>
+                    <div class="cal-modal-temp-row" style="align-items: flex-start;">
+                        <span class="cmtf-label">车次</span>
+                        <div style="flex: 1;">
+                            <template x-if="tempTask.trainsLoading">
+                                <div class="dim" style="font-size: 12px;">加载中…</div>
+                            </template>
+                            <template x-if="!tempTask.trainsLoading && tempTask.availableTrains.length === 0">
+                                <div class="dim" style="font-size: 12px;">
+                                    <span x-text="tempTask.trainsHint || '点击右侧重新加载'"></span>
+                                    <button type="button" class="btn-ghost" style="padding: 2px 6px;"
+                                            @click="loadTempTrains()">重新加载</button>
+                                </div>
+                            </template>
+                            <div class="hint" x-show="!tempTask.trainsLoading && tempTask.availableTrains.length > 0"
+                                 x-text="tempTask.trainsHint"></div>
+                            <template x-if="!tempTask.trainsLoading && tempTask.availableTrains.length > 0">
+                                <div class="train-checklist" style="max-height: 180px;">
+                                    <template x-for="t in tempTask.availableTrains" :key="t.train_no">
+                                        <label class="train-row" :class="tempTask.selectedTrains.includes(t.train_no) ? 'on' : ''">
+                                            <input type="checkbox" :value="t.train_no" x-model="tempTask.selectedTrains">
+                                            <span class="no" x-text="t.train_no"></span>
+                                            <span class="time" x-text="(t.from_time || '') + (t.to_time ? '-' + t.to_time : '') + ' · ' + (t.from_station || '') + '→' + (t.to_station || '')"></span>
+                                        </label>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="cal-modal-temp-row" style="align-items: flex-start;">
+                        <span class="cmtf-label">乘车人</span>
+                        <div class="contact-list" style="flex: 1;">
+                            <template x-for="c in (contacts || [])" :key="c.name">
+                                <label class="contact-row" :class="tempTask.passengers.includes(c.name) ? 'on' : ''">
+                                    <input type="checkbox" :value="c.name" x-model="tempTask.passengers">
+                                    <span x-text="c.name"></span>
+                                </label>
+                            </template>
+                            <template x-if="(contacts || []).length === 0">
+                                <span class="dim" style="font-size: 12px;">乘车人未加载</span>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="cal-modal-temp-row">
+                        <span class="cmtf-label">席别</span>
+                        <div class="seat-checks">
+                            <template x-for="s in ['二等座','一等座','无座']" :key="s">
+                                <label class="seat-check" :class="tempTask.seat === s ? 'on' : ''">
+                                    <input type="radio" :value="s" x-model="tempTask.seat">
+                                    <span x-text="s"></span>
+                                </label>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="cal-modal-temp-row">
+                        <span class="cmtf-label">候补</span>
+                        <label class="contact-row" style="cursor: pointer;"
+                               :class="tempTask.useCandidate ? 'on' : ''">
+                            <input type="checkbox" x-model="tempTask.useCandidate">
+                            <span>抢失败时自动开候补</span>
+                        </label>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                        <button class="btn-primary" style="padding: 5px 14px; font-size: 12px;"
+                                @click="submitTempTask()"
+                                :disabled="tempTask.trainsLoading || !canSubmitTempTask">
+                            <span x-text="tempTask.submitting ? '创建中…' : '创建并加入抢票'"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="hint" x-show="calModal.iso < minTemporaryDate">
+                这一天的自动抢票时间已过，无法新建临时任务。
+            </div>
+            </div>
+
+            <div class="modal-foot">
+                <button class="btn-secondary" @click="closeCalModal()"
+                        :disabled="calModal.saving || tempTask.submitting">取消</button>
+                <button class="btn-primary" @click="saveCalModal()"
+                        :disabled="calModal.saving || calModal.rows.length === 0">
+                    <span x-text="calModal.saving ? '保存中…' : '确认'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 使用说明 modal -->
+    <div class="modal-mask" x-show="showHelp" x-cloak @click.self="showHelp = false">
+        <div class="modal help-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3>使用说明</h3>
+                    <div class="help-sub">京津通 · 图例与操作指南</div>
+                </div>
+                <button type="button" class="modal-close-x" @click="showHelp = false" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+
+            <div class="help-section">
+                <h4>日历标记与配色</h4>
+                <div class="help-row">
+                    <span class="help-tag" style="color:#137333; font-weight:600; font-size:12px;">按计划回家</span>
+                    <span>京 → 津。固定任务、当天加抢和跳过会分别标明。</span>
+                </div>
+                <div class="help-row">
+                    <span class="help-tag" style="color:#1565c0; font-weight:600; font-size:12px;">临时加抢上班</span>
+                    <span>津 → 京。「已跳过」只影响标记当天的相应任务。</span>
+                </div>
+                <div class="help-row">
+                    <span class="help-tag" style="background:#fff6f5; color:#c5221f; padding:1px 8px; border-radius:4px; font-size:12px;">淡粉底·红字</span>
+                    <span><strong>法定节假日</strong>（<code>调休·xxx</code> 表示调休补班的工作日）</span>
+                </div>
+                <div class="help-row">
+                    <span class="help-tag" style="background:#1976d2; color:white; padding:1px 8px; border-radius:999px; font-size:12px;">蓝圈</span>
+                    <span><strong>今天</strong>（格子带细蓝边框）</span>
+                </div>
+                <div class="help-row">
+                    <span class="help-tag" style="background:#f4f6f8; color:#777; padding:1px 8px; border-radius:4px; font-size:12px;">浅灰底 / 淡数字</span>
+                    <span>跨月日期，或尚未进入 12306 当前预售期的日期</span>
+                </div>
+            </div>
+
+            <div class="help-section">
+                <h4>日历状态（订单和抢票结果）</h4>
+                <div class="help-row">
+                    <span class="cal-status cal-status-ok" style="padding:1px 6px;">已购买</span>
+                    <span>12306 订单已确认有有效车票，如已出票、已支付或已使用</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-pending" style="padding:1px 6px;">订单待核实</span>
+                    <span>等待订单查询完成；查询失败或信息不完整时保留此状态，详情中可查看原因</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-dim" style="padding:1px 6px;">未查到有效订单</span>
+                    <span>完整查询未找到对应订单或车票，详情中显示核对时间；不代表已确认取消或付款失败</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-pending" style="padding:1px 6px;">候补中</span>
+                    <span>候补订单正在等待兑现。</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-pending" style="padding:1px 6px;">待支付</span>
+                    <span>当天还有订单要付款。点开可看车次，以及该去 12306 的哪类订单付款。</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-pending" style="padding:1px 6px;">抢票已暂停</span>
+                    <span>检测到待支付订单、上次提交待核实或订单核对失败，为防重复买票已暂停当天抢票，点开查看原因</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-changed" style="padding:1px 6px;">已改签</span>
+                    <span>已改签</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-fail" style="padding:1px 6px;">无可买余票</span>
+                    <span>查票正常，但没有找到符合车次和席别的可购买车票</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-changed" style="padding:1px 6px;">登录失效</span>
+                    <span>抢票时 12306 二维码已过期或登录态失效，需重新扫码</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-pending" style="padding:1px 6px;">执行异常</span>
+                    <span>子进程超时被强杀 / 程序其他异常退出，点开看日志</span>
+                </div>
+                <div class="help-row">
+                    <span class="cal-status cal-status-dim" style="padding:1px 6px;">已退票</span>
+                    <span>已退票</span>
+                </div>
+                <div class="help-row">
+                    <span class="help-tag">×N</span>
+                    <span>同日有多张票时，状态后会显示数量。点状态查看当日详情</span>
+                </div>
+            </div>
+
+            <div class="help-section">
+                <h4>快速使用</h4>
+                <div class="help-step">
+                    <span class="help-step-num">1</span>
+                    <div class="help-step-body">
+                        首次打开网页，用本人 12306 App 扫码进入；进入首页后若显示「12306 未登录」，点右上角 <strong>扫码登录 12306</strong> 重新扫码。
+                    </div>
+                </div>
+                <div class="help-step">
+                    <span class="help-step-num">2</span>
+                    <div class="help-step-body">
+                        在 <strong>抢票任务</strong> 点「+ 新增任务」，选模式、方向、车站、车次、席别和乘车人。选车默认按最新可售日加载，也可切换查询日期查看调图前后的车次。选「临时」时还要指定乘车日期。保存后确认任务为「启」，程序会按该站起售时间执行。
+                    </div>
+                </div>
+                <div class="help-step">
+                    <span class="help-step-num">3</span>
+                    <div class="help-step-body">
+                        想为<strong>某一天</strong>额外抢票或跳过：在日历点
+                        <span class="cal-btn cal-btn-home" style="padding:0 6px;">+回家</span> /
+                        <span class="cal-btn cal-btn-work" style="padding:0 6px;">+上班</span>
+                        为已有任务勾「抢」或「跳过」，也可新建当天的临时任务；已配置过的会显示
+                        <span class="cal-btn cal-btn-home on" style="padding:0 6px;">−回家</span> /
+                        <span class="cal-btn cal-btn-work on" style="padding:0 6px;">−上班</span>
+                        ，点开可改。临时任务在起售日结束后自动停用。
+                    </div>
+                </div>
+                <div class="help-step">
+                    <span class="help-step-num">4</span>
+                    <div class="help-step-body">
+                        在任务列表点 <strong>试跑</strong> 检查配置，试跑不会真的下单。点日历日期或状态可看订单和抢票记录；「待支付」请尽快到 12306 付款。
+                    </div>
+                </div>
+                <div class="help-step">
+                    <span class="help-step-num">5</span>
+                    <div class="help-step-body">
+                        需要抢票失败后自动尝试候补，就在任务中打开「抢失败时挂候补」。请到 12306 核实是否提交成功；若有待支付订单，付款后再等待兑现。
+                    </div>
+                </div>
+                <div class="help-step">
+                    <span class="help-step-num">6</span>
+                    <div class="help-step-body">
+                        右上角 <strong>通知</strong> 填 Server 酱 SendKey，勾选想接收的提醒，先保存再点「测试」。
+                    </div>
+                </div>
+            </div>
+
+            <div class="help-section">
+                <h4>需要留意</h4>
+                <p>可选车次支持高铁、城际与动车（C/G/D/T/K/X 字头）。每天早上会核对预售期、开售时间和车次变化；铁路调整车次编号或时刻时只会发提醒，不会自动替换任务里的车次，收到提醒后重新加载勾选即可。候补、付款和最终车票状态以 12306 订单为准。</p>
+            </div>
+
+            <div class="help-section">
+                <h4>模式说明</h4>
+                <div class="help-row">
+                    <span class="pill pill-bad" style="font-size:11px;">节假日</span>
+                    <span>仅在节假日前后的回家/上班日触发（依赖 chinese-calendar 节假日数据）</span>
+                </div>
+                <div class="help-row">
+                    <span class="pill pill-dim" style="font-size:11px;">通勤日</span>
+                    <span>每个工作日都触发（含调休补班，节假日跳过）</span>
+                </div>
+                <div class="help-row">
+                    <span class="pill pill-warn" style="font-size:11px;">临时</span>
+                    <span>只针对指定乘车日，起售当天结束后自动停用</span>
+                </div>
+            </div>
+
+            </div>
+
+            <div class="modal-foot help-close">
+                <button class="btn-primary" @click="showHelp = false">我知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录 modal -->
+    <div class="modal-mask" x-show="showLogin" x-cloak>
+        <div class="modal login-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3>扫码登录 12306</h3>
+                </div>
+                <button type="button" class="modal-close-x" @click="closeLogin()" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+                <p class="login-reauth-note" x-show="login.logged_in" x-cloak>
+                    当前账号仍在线；扫码成功后将换用新会话，直接关闭不影响现有登录。
+                </p>
+                <template x-if="showLogin && !login.qr_path"><p x-text="login.in_progress ? '正在生成二维码…' : '暂无二维码'"></p></template>
+                <template x-if="showLogin && login.qr_path"><img :src="qrUrl + '?t=' + qrTimestamp" alt="QR Code"></template>
+                <p>用 12306 App → 我的 → 扫一扫</p>
+                <div class="qr-auth-box" x-show="showLogin && login.in_progress && login.qr_auth_url" x-cloak>
+                    <div class="qr-auth-label">身边只有一部手机？可尝试直接跳转授权：</div>
+                    <div class="qr-auth-actions">
+                        <a class="btn btn-primary" :href="login.qr_auth_url" target="_blank" rel="noopener noreferrer">打开 12306 授权</a>
+                        <button type="button" class="btn-secondary" @click="copyQrAuthUrl()"
+                                x-text="qrAuthCopied ? '已复制 ✓' : '复制授权链接'"></button>
+                    </div>
+                    <div class="qr-auth-fallback" x-show="qrAuthFallbackVisible" x-cloak>
+                        <div class="qr-auth-fallback-tip">请长按或全选下方链接复制：</div>
+                        <input type="text" readonly :value="login.qr_auth_url" x-ref="qrAuthFallbackInput"
+                               @focus="$event.target.select()" @click="$event.target.select()" aria-label="12306 授权链接">
+                    </div>
+                    <div class="qr-auth-hint">提示：微信内可能拦跳转，请用系统浏览器打开；当前码 2～3 分钟内有效。</div>
+                </div>
+                <p>状态：<span x-text="loginStatusText()"></span></p>
+            </div>
+            <div class="modal-foot close">
+                <button class="btn-secondary" @click="closeLogin()">关闭</button>
+                <button class="btn-primary" @click="openLogin()" style="margin-left: 8px;">刷新二维码</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 试跑结果 modal -->
+    <div class="modal-mask" x-show="dryRunModal.open" x-cloak @click.self="dryRunModal.open = false">
+        <div class="modal day-modal dryrun-modal">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-head">
+                <div class="modal-head-text">
+                    <h3>
+                        <span>试跑结果</span>
+                        <span class="cal-status" style="margin-left: 6px; cursor: default;"
+                              :class="dryRunModal.entry?.statusCls"
+                              x-show="dryRunModal.entry?.statusLabel"
+                              x-text="dryRunModal.entry?.statusLabel"></span>
+                    </h3>
+                    <div class="day-sub" x-show="dryRunModal.entry">
+                        <span x-text="dryRunModal.entry?.target_date ? ('目标乘车日：' + formatTargetDate(dryRunModal.entry.target_date)) : ''"></span>
+                        <span x-show="dryRunModal.entry?.startedShort" x-text="' · 执行于 ' + dryRunModal.entry?.startedShort"></span>
+                    </div>
+                </div>
+                <button type="button" class="modal-close-x" @click="dryRunModal.open = false" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-body">
+            <template x-if="dryRunModal.entry">
+                <div class="grab-card" :class="dryRunModal.entry.cardCls">
+                    <div class="grab-head">
+                        <span class="grab-route" x-text="dryRunModal.entry.route_name || dryRunModal.routeName"></span>
+                        <span class="pill pill-dim" style="font-size: 10px;">试跑（不下单）</span>
+                    </div>
+                    <div class="grab-meta">
+                        <div x-show="dryRunModal.entry.from || dryRunModal.entry.to">
+                            <span class="mono" x-text="dryRunModal.entry.from"></span> → <span class="mono" x-text="dryRunModal.entry.to"></span>
+                            <span x-show="dryRunModal.entry.train_no"> · 命中 <span class="mono" x-text="dryRunModal.entry.train_no"></span></span>
+                            <span x-show="dryRunModal.entry.departure_time">
+                                <span x-text="dryRunModal.entry.departure_time"></span><span x-show="dryRunModal.entry.arrive_time" x-text="'-' + dryRunModal.entry.arrive_time"></span>
+                            </span>
+                        </div>
+                        <div x-show="dryRunModal.entry.seat_label">
+                            席别：<span class="mono" x-text="dryRunModal.entry.seat_label"></span>
+                        </div>
+                        <div x-show="dryRunModal.entry.passengers && dryRunModal.entry.passengers.length > 0">
+                            乘车人：<span x-text="(dryRunModal.entry.passengers || []).join('、')"></span>
+                        </div>
+                        <div x-show="dryRunModal.entry.retry_count || dryRunModal.entry.elapsedSec">
+                            <span x-show="dryRunModal.entry.retry_count">已查询 <strong x-text="dryRunModal.entry.retry_count"></strong> 次</span>
+                            <span x-show="dryRunModal.entry.retry_count && dryRunModal.entry.elapsedSec"> · </span>
+                            <span x-show="dryRunModal.entry.elapsedSec">耗时 <strong x-text="dryRunModal.entry.elapsedSec + ' s'"></strong></span>
+                        </div>
+                        <div x-show="dryRunModal.entry.reason">
+                            说明：<span x-text="dryRunModal.entry.reason"></span>
+                        </div>
+                    </div>
+                    <div class="grab-tail" x-show="dryRunModal.entry.summary" x-text="dryRunModal.entry.summary"></div>
+                </div>
+            </template>
+            </div>
+            <div class="modal-foot">
+                <button class="btn-primary"
+                        x-show="dryRunModal.entry?.status === 'login_required'"
+                        @click="dryRunModal.open = false; openLogin()">去扫码登录 12306</button>
+                <button class="btn-secondary" @click="dryRunModal.open = false">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" x-show="toast" x-text="toast" x-cloak></div>
+</div>
+
+<script src="/app.js?v=24"></script>
+</body>
+</html>

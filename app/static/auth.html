@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>扫码登录 · 京津通</title>
+    <script defer src="/alpine.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #f6f7f9; color: #222; line-height: 1.5;
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        }
+        .auth-card {
+            background: white; border-radius: 12px;
+            padding: 32px 36px; box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            width: 100%; max-width: 440px; margin: 16px;
+        }
+        h1 { font-size: 20px; font-weight: 600; margin-bottom: 6px; color: #222; }
+        .subtitle { color: #888; font-size: 13px; margin-bottom: 20px; }
+        .qr-wrap {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 20px; background: #f7f8fa; border-radius: 8px;
+        }
+        .qr-img {
+            width: 220px; height: 220px; background: white;
+            border: 1px solid #e6e8eb; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .qr-img img { width: 100%; height: 100%; }
+        .qr-tip { margin-top: 12px; font-size: 13px; color: #555; }
+        .status {
+            margin-top: 14px; padding: 10px 14px; border-radius: 6px;
+            font-size: 13px; text-align: center;
+        }
+        .status.scanning { background: #e8f0fe; color: #1565c0; }
+        .status.error { background: #fce8e6; color: #b3261e; }
+        .status.ok { background: #e6f4ea; color: #1b5e20; }
+        button {
+            width: 100%; margin-top: 16px; padding: 12px;
+            border: none; border-radius: 8px; cursor: pointer;
+            background: #1976d2; color: white;
+            font-size: 14px; font-weight: 500;
+        }
+        button:hover { opacity: 0.9; }
+        button.secondary { background: #f0f1f3; color: #333; }
+        .qr-auth-box {
+            margin-top: 14px; padding: 12px 14px;
+            border: 1px dashed #c8d6e5; border-radius: 8px;
+            background: #f8fbff; text-align: left;
+        }
+        .qr-auth-label {
+            font-size: 12px; color: #445; font-weight: 500; margin-bottom: 8px;
+        }
+        .qr-auth-actions {
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .qr-auth-btn {
+            display: block; width: 100%; margin-top: 0; padding: 10px 12px;
+            border: none; border-radius: 8px; cursor: pointer;
+            font-size: 13px; font-weight: 500; text-align: center;
+            text-decoration: none; line-height: 1.4;
+        }
+        .qr-auth-btn.primary { background: #1976d2; color: #fff; }
+        .qr-auth-btn.primary:hover { opacity: 0.9; }
+        .qr-auth-btn.secondary { background: #eef1f5; color: #333; }
+        .qr-auth-btn.secondary:hover { opacity: 0.9; }
+        .qr-auth-hint {
+            margin-top: 8px; font-size: 12px; color: #667; line-height: 1.5;
+        }
+        .qr-auth-fallback {
+            margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;
+        }
+        .qr-auth-fallback-tip {
+            font-size: 12px; color: #b06000; margin-bottom: 6px;
+        }
+        .qr-auth-fallback input {
+            width: 100%; padding: 7px 9px; font-size: 12px;
+            border: 1px solid #cfd6df; border-radius: 6px;
+            background: #fff; color: #333; font-family: monospace;
+        }
+        @media (max-width: 768px) {
+            .qr-auth-fallback input { font-size: 16px; padding: 9px 10px; }
+        }
+        @media (max-width: 480px) {
+            body {
+                min-height: 100dvh;
+                padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+            }
+            .auth-card { padding: 20px 16px; margin: 0; border-radius: 14px; }
+            .subtitle { margin-bottom: 14px; }
+            .qr-wrap { padding: 14px; }
+            .qr-img { width: 188px; height: 188px; }
+            .qr-tip { margin-top: 8px; }
+            .qr-auth-box { margin-top: 12px; padding: 12px; }
+            .qr-auth-btn {
+                min-height: 44px; font-size: 14px;
+                display: flex; align-items: center; justify-content: center;
+            }
+            button { min-height: 44px; font-size: 15px; margin-top: 12px; }
+        }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body>
+<div x-data="authPage()" x-cloak class="auth-card">
+    <div>
+        <h1>欢迎使用京津通</h1>
+        <p class="subtitle">单用户专属 · 请用本人手机 12306 APP 扫码登录</p>
+
+        <div class="qr-wrap">
+            <div class="qr-img">
+                <template x-if="qrLoaded">
+                    <img :src="qrUrl" alt="12306 扫码二维码" />
+                </template>
+                <template x-if="!qrLoaded">
+                    <span style="color:#aaa;font-size:13px" x-text="status === 'error' ? '暂无二维码' : '正在生成二维码…'"></span>
+                </template>
+            </div>
+            <div class="qr-tip">打开 12306 APP → 扫一扫</div>
+        </div>
+
+        <div class="qr-auth-box" x-show="status === 'scanning' && qrAuthUrl" x-cloak>
+            <div class="qr-auth-label">身边只有一部手机？可尝试直接跳转授权：</div>
+            <div class="qr-auth-actions">
+                <a class="qr-auth-btn primary" :href="qrAuthUrl" target="_blank" rel="noopener noreferrer">打开 12306 授权</a>
+                <button type="button" class="qr-auth-btn secondary" @click="copyQrAuthUrl()"
+                        x-text="qrAuthCopied ? '已复制 ✓' : '复制授权链接'"></button>
+            </div>
+            <div class="qr-auth-fallback" x-show="qrAuthFallbackVisible" x-cloak>
+                <div class="qr-auth-fallback-tip">请长按或全选下方链接复制：</div>
+                <input type="text" readonly :value="qrAuthUrl" x-ref="qrAuthFallbackInput"
+                       @focus="$event.target.select()" @click="$event.target.select()" aria-label="12306 授权链接">
+            </div>
+            <div class="qr-auth-hint">提示：微信内可能拦跳转，请用系统浏览器打开；当前码 2～3 分钟内有效。</div>
+        </div>
+
+        <div class="status scanning" x-show="status === 'scanning'" x-text="scanMessage"></div>
+        <div class="status error" x-show="status === 'error'" x-text="errorMsg"></div>
+
+        <button @click="refreshQr()" :disabled="loading">
+            <span x-text="loading ? '请稍候…' : '刷新二维码'"></span>
+        </button>
+    </div>
+</div>
+
+<script>
+function authPage() {
+    return {
+        qrUrl: '',
+        qrLoaded: false,
+        qrAuthUrl: '',
+        qrAuthCopied: false,
+        qrAuthFallbackVisible: false,
+        _copyTimer: null,
+        status: 'scanning',          // scanning | error | ok
+        scanMessage: '等待扫码…',
+        errorMsg: '',
+        loading: false,
+        pollTimer: null,
+
+        checkGate401(r) {
+            if (r && r.status === 401 && r.headers && typeof r.headers.get === 'function'
+                && r.headers.get('X-Auth-Required') === 'gate') {
+                this.stopPolling();
+                const loc = typeof window !== 'undefined' ? window.location : null;
+                const cur = loc ? ((loc.pathname || '/auth.html') + (loc.search || '')) : '/auth.html';
+                const next = (cur.startsWith('/') && !cur.startsWith('//') && !cur.startsWith('/gate')) ? cur : '/auth.html';
+                if (loc && typeof loc.replace === 'function') {
+                    loc.replace('/gate?next=' + encodeURIComponent(next));
+                }
+                return true;
+            }
+            return false;
+        },
+
+        resetCopyState() {
+            this.qrAuthCopied = false;
+            this.qrAuthFallbackVisible = false;
+            if (this._copyTimer) {
+                clearTimeout(this._copyTimer);
+                this._copyTimer = null;
+            }
+        },
+
+        async copyQrAuthUrl() {
+            const url = this.qrAuthUrl;
+            if (!url) return;
+            try {
+                if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(url);
+                    this.qrAuthFallbackVisible = false;
+                    this.qrAuthCopied = true;
+                    if (this._copyTimer) clearTimeout(this._copyTimer);
+                    this._copyTimer = setTimeout(() => {
+                        this.qrAuthCopied = false;
+                        this._copyTimer = null;
+                    }, 2000);
+                    return;
+                }
+            } catch (e) {}
+            this.qrAuthCopied = false;
+            this.qrAuthFallbackVisible = true;
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(() => {
+                    const el = this.$refs && this.$refs.qrAuthFallbackInput;
+                    if (el && typeof el.select === 'function') {
+                        el.focus();
+                        el.select();
+                    }
+                });
+            }
+        },
+
+        async init() {
+            // 已登录就直接跳主页
+            try {
+                const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+                if (this.checkGate401(r)) return;
+                if (r.ok) {
+                    const j = await r.json();
+                    if (j.logged_in) { window.location.replace('/'); return; }
+                }
+            } catch (e) {}
+            await this.startScan();
+        },
+
+        async startScan() {
+            this.status = 'scanning';
+            this.scanMessage = '等待扫码…';
+            this.errorMsg = '';
+            this.qrLoaded = false;
+            this.qrAuthUrl = '';
+            this.resetCopyState();
+            this.loading = true;
+            try {
+                const r = await fetch('/api/auth/scan-start', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                });
+                if (this.checkGate401(r)) return;
+                const j = await r.json();
+                if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : '扫码启动失败');
+                if (j.already_logged_in) { window.location.replace('/'); return; }
+                // 加 ts 避免浏览器缓存旧二维码
+                this.qrUrl = (j.qr_url || '/api/auth/scan-qr.png') + '?t=' + Date.now();
+                this.qrLoaded = Boolean(j.qr_ready);
+                this.qrAuthUrl = j.qr_ready ? (j.qr_auth_url || '') : '';
+                this.startPolling();
+            } catch (e) {
+                this.status = 'error';
+                this.qrAuthUrl = '';
+                this.resetCopyState();
+                this.errorMsg = String(e.message || e);
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        startPolling() {
+            if (this.pollTimer) clearInterval(this.pollTimer);
+            this.pollTimer = setInterval(() => {
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                this.pollOnce();
+            }, 1500);
+        },
+
+        stopPolling() {
+            if (this.pollTimer) {
+                clearInterval(this.pollTimer);
+                this.pollTimer = null;
+            }
+        },
+
+        async pollOnce() {
+            const timer = this.pollTimer;
+            try {
+                const r = await fetch('/api/auth/scan-status', { credentials: 'same-origin' });
+                if (this.checkGate401(r)) return;
+                if (!r.ok) return;
+                const j = await r.json();
+                if (this.pollTimer !== timer) return;
+                if (j.status === 'scanning') {
+                    this.qrLoaded = Boolean(j.qr_ready);
+                    this.qrAuthUrl = j.qr_ready ? (j.qr_auth_url || '') : '';
+                    this.scanMessage = j.message || '等待扫码…';
+                    return;
+                }
+                this.stopPolling();
+                this.qrLoaded = false;
+                this.qrAuthUrl = '';
+                this.resetCopyState();
+                if (j.status === 'ok') {
+                    window.location.replace('/');
+                } else {
+                    this.status = 'error';
+                    this.errorMsg = j.message || '扫码失败，请重试';
+                }
+            } catch (e) {
+                // 网络抖动忽略，下次轮询继续
+            }
+        },
+
+        async refreshQr() {
+            this.stopPolling();
+            this.qrAuthUrl = '';
+            this.resetCopyState();
+            try {
+                const r = await fetch('/api/auth/scan-cancel', {
+                    method: 'POST', credentials: 'same-origin',
+                });
+                if (this.checkGate401(r)) return;
+            } catch (e) {}
+            await this.startScan();
+        },
+    };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# NAS 生产 overlay
+# 用法（deploy-nas.sh 自动加）：
+#   docker compose -f docker-compose.yml -f docker-compose.nas.yml up -d --build
+#
+# 如果容器无法独立解析域名，可使用主机网络和主机的域名解析设置。
+# host 模式下：
+# - ports 字段无效（compose 会 warning 但不 fail）
+# - 应用仅监听本机回环地址 127.0.0.1:12306，由群晖本机反向代理统一对外提供 HTTPS 入口
+# - dns 字段也无效，复用宿主机 /etc/resolv.conf
+
+services:
+  train-grabber:
+    network_mode: host
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=127.0.0.1
+      - --port=12306
+      - --proxy-headers
+      - --forwarded-allow-ips=127.0.0.1
+      - --log-level=info
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:12306/api/health', timeout=5).read(); sys.exit(0)"]

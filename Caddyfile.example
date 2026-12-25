@@ -1,0 +1,53 @@
+# Caddyfile 示例：把 train-grabber 反代到 https://train.example.com
+# 公网部署时，请先在 .env 中设置 REMOTE_ACCESS_PASSWORD，并将 APP_PUBLIC_URL 和 ALLOW_ORIGINS 设为对外地址。
+#
+# 假设：
+#   - train-grabber 容器在 NAS 上跑，host 端口 12306
+#   - 你想用域名 train.example.com 暴露
+#   - Caddy 自动签 Let's Encrypt 证书（80/443 端口已转发到 Caddy）
+#
+# 用法：
+#   1. 把本文件改名 Caddyfile，放到 NAS Caddy 配置目录
+#   2. 替换 train.example.com 为你的真实域名
+#   3. 重启 Caddy（caddy reload --config /path/to/Caddyfile）
+#   4. 打开 https://train.example.com 验证访问口令和登录流程
+
+train.example.com {
+    encode gzip
+
+    # 反代主程序
+    reverse_proxy localhost:12306 {
+        # 透传客户端 IP（auth 层未来如果加 rate-limit 会用到）
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # 安全 headers（防 clickjacking / MIME sniffing）
+    header {
+        X-Frame-Options DENY
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        # HSTS：仅 HTTPS 后再开
+        Strict-Transport-Security "max-age=31536000"
+        # 移除暴露的 server 字段
+        -Server
+    }
+
+    # 限制请求体大小（防滥用）
+    request_body {
+        max_size 1MB
+    }
+
+    # 日志（可选，调试用）
+    # log {
+    #     output file /var/log/caddy/train-grabber.log
+    #     format json
+    # }
+}
+
+# 如果只在 LAN 用 Tailscale 内网（不暴露公网），Caddy 也可以：
+#   train.internal.example.com {
+#       reverse_proxy localhost:12306
+#   }
+# 这样省掉 Let's Encrypt（Tailscale 自带 magic DNS + 证书）。
